@@ -321,7 +321,7 @@ export default function CheckoutPage() {
                   </div>
                 </div>
 
-                <PaymentQrCard amount={totalPrice} />
+                <PaymentQrCard amount={totalPrice} kbzPayNumber="09441457160" />
               </div>
 
               {/* Receipt upload */}
