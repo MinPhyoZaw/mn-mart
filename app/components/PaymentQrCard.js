@@ -1,4 +1,7 @@
+'use client';
+
 import Image from "next/image";
+import { useState } from "react";
 
 const PAYMENT_QR = {
   label: "KBZPay",
@@ -7,7 +10,18 @@ const PAYMENT_QR = {
   height: 1280,
 };
 
-export default function PaymentQrCard({ amount, className = "" }) {
+export default function PaymentQrCard({ amount, kbzPayNumber, className = "" }) {
+  const [copyStatus, setCopyStatus] = useState("");
+
+  async function copyNumber() {
+    try {
+      await navigator.clipboard.writeText(kbzPayNumber);
+      setCopyStatus("Number copied.");
+    } catch {
+      setCopyStatus("Could not copy. Select and copy the number manually.");
+    }
+  }
+
   return (
     <div className={`mx-auto w-full max-w-sm ${className}`}>
       {typeof amount === "number" ? (
@@ -38,10 +52,38 @@ export default function PaymentQrCard({ amount, className = "" }) {
             Pay with {PAYMENT_QR.label}
           </span>
           <span className="mt-1 block text-xs leading-5 text-emerald-700">
-            Scan the QR code, then upload your payment receipt.
+            {kbzPayNumber
+              ? "Scan the QR code or pay using the KBZ Pay number, then upload your receipt."
+              : "Scan the QR code, then upload your payment receipt."}
           </span>
         </figcaption>
       </figure>
+
+      {kbzPayNumber && (
+        <div className="mt-3 rounded-2xl border border-emerald-200 bg-white p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-medium text-gray-600">KBZ Pay number</p>
+              <p className="select-all font-semibold text-gray-900">{kbzPayNumber}</p>
+            </div>
+            <button
+              type="button"
+              onClick={copyNumber}
+              className="min-h-11 rounded-xl border border-emerald-200 px-3 text-sm font-semibold text-emerald-800 hover:bg-emerald-50"
+            >
+              Copy number
+            </button>
+          </div>
+          <p role="status" className="text-sm text-gray-700">{copyStatus}</p>
+          <a
+            href={PAYMENT_QR.src}
+            download="mn-mart-kbzpay-qr.jpg"
+            className="mt-3 flex min-h-11 items-center justify-center rounded-xl bg-emerald-700 px-3 text-sm font-semibold text-white hover:bg-emerald-800"
+          >
+            Download QR code
+          </a>
+        </div>
+      )}
     </div>
   );
 }
