@@ -96,6 +96,8 @@ export async function PUT(req, { params }) {
       if (body[key] !== undefined) update[key] = body[key];
     }
 
+    if (update.category === item.category) delete update.category;
+
     if (body.shopCategoryId !== undefined) {
       if (item.type !== "product" && body.shopCategoryId) {
         return NextResponse.json({ success: false, message: "Shop categories only apply to products" }, { status: 400 });
@@ -130,7 +132,7 @@ export async function PUT(req, { params }) {
       const additional = item.images.slice(1).filter((image) => image !== body.image);
       Object.assign(update, roomPhotos([body.image, ...additional]));
     }
-    await Item.updateOne({ _id: id }, { $set: update }, { runValidators: true });
+    await Item.updateOne({ _id: id, type: item.type }, { $set: update }, { runValidators: true });
     const updated = await Item.findById(id).lean();
 
     return NextResponse.json({ success: true, data: updated }, { status: 200 });

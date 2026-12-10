@@ -221,9 +221,7 @@ export default function ManageProducts({
     try {
       const payload = {
         name: editing.name,
-        price: Number(
-          editing.price || 0
-        ),
+        price: Number(editing.price),
         image: editing.image,
         category:
           editing.category,
@@ -508,11 +506,12 @@ export default function ManageProducts({
               className="mb-2 w-full rounded border px-3 py-2"
             />
 
+            <label className="mb-1 block text-sm text-gray-700" htmlFor="edit-product-price">
+              Price (MMK)
+            </label>
             <input
-              value={
-                editing.price ||
-                ""
-              }
+              id="edit-product-price"
+              value={editing.price ?? ""}
               onChange={(e) =>
                 setEditing(
                   (
@@ -526,6 +525,9 @@ export default function ManageProducts({
                 )
               }
               type="number"
+              min="0"
+              step="any"
+              required
               className="mb-2 w-full rounded border px-3 py-2"
             />
 
