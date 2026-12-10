@@ -86,7 +86,8 @@ const itemSchema = new mongoose.Schema(
 
       validate: {
         validator(value) {
-          if (this.type !== "product") {
+          const type = this instanceof mongoose.Query ? this.getFilter().type : this.type;
+          if (type !== "product") {
             return (
               value === null ||
               value === undefined ||
