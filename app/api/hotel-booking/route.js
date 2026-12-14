@@ -1,3 +1,4 @@
+import { sendPushToAdmins } from "../../lib/pushNotifications";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
@@ -135,6 +136,14 @@ export async function POST(req) {
     } finally {
       await session.endSession();
     }
+    await sendPushToAdmins({
+      type: "order-submitted",
+      eventId: `order-submitted:${order._id}`,
+      orderId: order.orderId,
+      title: "New hotel booking",
+      body: "A booking is waiting for payment verification.",
+      url: "/admindashboard",
+    });
     return NextResponse.json(
       {
         success: true,

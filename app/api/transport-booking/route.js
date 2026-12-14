@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import connectDB from "../../lib/mongodb";
 import { requireAuth } from "../../lib/routeAuth";
+import { sendPushToUser } from "../../lib/pushNotifications";
+import Vendor from "../../models/Vendor";
 import Order from "../../models/Order";
 import Item from "../../models/Item";
 import Shop from "../../models/Shop";
@@ -63,6 +65,7 @@ export async function POST(req) {
     }
 
     let order;
+    let wasCreated = false;
     try {
       order = await Order.create({
       orderId: `ORD-${Date.now()}`,
@@ -94,12 +97,31 @@ export async function POST(req) {
         leftToPayAmount: leftToPay,
       },
       });
+      wasCreated = true;
     } catch (error) {
       if (!isIdempotencyDuplicate(error)) throw error;
       order = await Order.findOne({ idempotencyKey: bookingKey }).lean();
       if (!order) throw error;
     }
 
+    if (wasCreated) {
+      try {
+        const vendor = await Vendor.findById(order.vendorId).select("userId").lean();
+        if (vendor?.userId) {
+          await sendPushToUser({
+            userId: vendor.userId,
+            type: "order-confirmed",
+            eventId: `order-confirmed:${order._id}`,
+            orderId: order.orderId,
+            title: "New transportation booking",
+            body: "A new ticket booking is ready for your review.",
+            url: "/vendordashboard",
+          });
+        }
+      } catch (error) {
+        console.error("Transportation booking push failed:", error?.message);
+      }
+    }
     return NextResponse.json({ success: true, message: "Transportation booking submitted.", data: order }, { status: 201 });
   } catch (error) {
     if (isIdempotencyDuplicate(error) && bookingKeyForError) {

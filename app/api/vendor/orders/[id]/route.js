@@ -4,6 +4,7 @@ import connectDB from "../../../../lib/mongodb";
 import { requireVendorAuth } from "../../../../lib/routeAuth";
 import Vendor from "../../../../models/Vendor";
 import Order from "../../../../models/Order";
+import { sendPushToUser } from "../../../../lib/pushNotifications";
 import Shop from "../../../../models/Shop";
 
 export async function PATCH(req, { params }) {
@@ -134,6 +135,19 @@ export async function PATCH(req, { params }) {
       return NextResponse.json({ success: false, message: "Order not found" }, { status: 404 });
     }
 
+    if (order.customerId) {
+      await sendPushToUser({
+        userId: order.customerId,
+        type: `order-vendor-${action}`,
+        eventId: `order-vendor-${action}:${order._id}`,
+        orderId: order.orderId,
+        title: action === "accepted" ? "Order accepted" : "Order rejected",
+        body: action === "accepted"
+          ? "The vendor accepted your order."
+          : "The vendor rejected your order.",
+        url: "/orders",
+      });
+    }
     return NextResponse.json({ success: true, data: order });
   } catch (error) {
     if (error?.status) {

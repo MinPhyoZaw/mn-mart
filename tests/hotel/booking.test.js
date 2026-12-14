@@ -29,7 +29,7 @@ function load(filename) {
     if (!name.startsWith(".")) return require(name);
     const target = path.resolve(path.dirname(filename), name) + ".js";
     if (target === path.join(root, "lib/pushNotifications.js"))
-      return { sendPushToUser: async () => {} };
+      return { sendPushToUser: async () => {}, sendPushToAdmins: async () => {} };
     if (target === path.join(root, "lib/mongodb.js")) return { default: async () => mongoose };
     if (target === path.join(root, "lib/routeAuth.js"))
       return {

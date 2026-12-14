@@ -279,6 +279,7 @@ export async function GET(req) {
         _id: order._id,
         orderId: order.orderId,
         status: order.orderStatus,
+        vendorStatus: order.vendorStatus,
         createdAt: order.createdAt,
 
         ...toNotification(order),

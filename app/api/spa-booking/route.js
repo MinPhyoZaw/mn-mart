@@ -1,3 +1,4 @@
+import { sendPushToAdmins } from "../../lib/pushNotifications";
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import connectDB from "../../lib/mongodb";
@@ -47,6 +48,7 @@ export async function POST(req) {
     const vendorEarning = Number(Math.max(totalAmount - commissionAmount, 0));
 
     let order;
+    let wasCreated = false;
     try {
       order = await Order.create({
       orderId: makeOrderId(),
@@ -67,12 +69,23 @@ export async function POST(req) {
       commissionAmount,
       vendorEarning,
       });
+      wasCreated = true;
     } catch (error) {
       if (!isIdempotencyDuplicate(error)) throw error;
       order = await Order.findOne({ idempotencyKey: bookingKey }).lean();
       if (!order) throw error;
     }
 
+    if (wasCreated) {
+      await sendPushToAdmins({
+        type: "order-submitted",
+        eventId: `order-submitted:${order._id}`,
+        orderId: order.orderId,
+        title: "New spa booking",
+        body: "A booking is waiting for payment verification.",
+        url: "/admindashboard",
+      });
+    }
     return NextResponse.json({ success: true, message: "Spa booking submitted.", data: order }, { status: 201 });
   } catch (error) {
     if (isIdempotencyDuplicate(error) && bookingKeyForError) {

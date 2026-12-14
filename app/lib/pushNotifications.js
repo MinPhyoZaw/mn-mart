@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 
 import connectDB from "./mongodb";
 import { getFirebaseAdminMessaging } from "./firebaseAdmin";
+import User from "../models/User";
 import PushDevice from "../models/PushDevice";
 
 const MAX_MULTICAST_TOKENS = 500;
@@ -102,4 +103,13 @@ export async function sendPushToUser({
   }
 
   return result;
+}
+
+export async function sendPushToAdmins(notification) {
+  try {
+    const userIds = await User.find({ role: "admin" }).distinct("_id");
+    await Promise.all(userIds.map((userId) => sendPushToUser({ ...notification, userId })));
+  } catch (error) {
+    console.error("Admin push recipient lookup failed:", error?.message);
+  }
 }
