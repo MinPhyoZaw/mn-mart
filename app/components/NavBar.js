@@ -379,7 +379,7 @@ trailer
               </button>
             </div>
 
-            <div className="space-y-5 p-5">
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
               <div className="rounded-2xl border border-gray-100 bg-gray-50/80 p-4">
                 <div className="mb-4 flex items-center gap-4">
                   <div className="relative h-20 w-20 overflow-hidden rounded-full border border-gray-200 bg-white">

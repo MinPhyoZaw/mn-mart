@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import connectDB from "../../lib/mongodb";
 import VendorRequest from "../../models/VendorRequest";
 import User from "../../models/User";
+import { sendPushToAdmins } from "../../lib/pushNotifications";
 import { requireAuth } from "../../lib/routeAuth";
 
 export async function POST(req) {
@@ -31,6 +32,13 @@ export async function POST(req) {
       wavePayNumber: wavePayNumber || "",
       userId: auth.user.userId,
       status: "pending",
+    });
+    await sendPushToAdmins({
+      type: "vendor-request",
+      eventId: `vendor-request:${saved._id}`,
+      title: "New vendor request",
+      body: "A new vendor application is waiting for review.",
+      url: "/admindashboard",
     });
     return NextResponse.json(
       { success: true, message: "Vendor request received", data: saved },

@@ -9,8 +9,8 @@ import { sendPushToUser } from "../../../../lib/pushNotifications";
 async function sendAdminDecisionPushes(order, action) {
   const event = action === "approve" ? "confirmed" : "rejected";
   const common = {
-    type: `shopping-order-${event}`,
-    eventId: `shopping-order-${event}:${order._id}`,
+    type: `order-${event}`,
+    eventId: `order-${event}:${order._id}`,
     orderId: order.orderId,
   };
 
@@ -117,9 +117,7 @@ export async function PATCH(req, { params }) {
       );
     }
 
-    if (order.serviceType === "shopping") {
-      await sendAdminDecisionPushes(order, action);
-    }
+    await sendAdminDecisionPushes(order, action);
 
     return NextResponse.json({ success: true, data: order });
   } catch (error) {

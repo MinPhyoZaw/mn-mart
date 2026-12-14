@@ -8,6 +8,8 @@ import {
   getPushRegistrationStatus,
 } from "../lib/pushRegistration";
 
+import { useNotifications } from "../context/NotificationsContext";
+
 const COPY = {
   denied: "Notifications are blocked in browser settings.",
   error: "Notification settings could not be updated. Please try again.",
@@ -15,6 +17,8 @@ const COPY = {
 };
 
 export default function PushNotificationOptIn() {
+  const { soundEnabled, toggleSound } = useNotifications();
+  const [soundError, setSoundError] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [initializing, setInitializing] = useState(true);
   const [syncing, setSyncing] = useState(false);
@@ -139,6 +143,21 @@ export default function PushNotificationOptIn() {
           {message}
         </p>
       )}
+      <div className="mt-3 border-t border-gray-100 pt-3">
+        <button
+          type="button"
+          aria-pressed={soundEnabled}
+          onClick={async () => setSoundError(!(await toggleSound()))}
+          className="min-h-11 rounded-lg border border-gray-200 px-3 text-sm font-semibold text-gray-800 hover:bg-gray-50"
+        >
+          {soundEnabled ? "Mute in-app sounds" : "Enable in-app sounds"}
+        </button>
+        {soundError && (
+          <p role="status" className="mt-2 text-xs text-gray-500">
+            This browser could not start notification sounds.
+          </p>
+        )}
+      </div>
     </section>
   );
 }

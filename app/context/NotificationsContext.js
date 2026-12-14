@@ -10,11 +10,13 @@ import {
   useState,
 } from "react";
 
+import { orderSoundKey, playNotificationSound, pushSoundKey } from "../lib/notificationSound";
 import { useAuth } from "./AuthContext";
 
 const NotificationsContext = createContext(null);
 
 const POLL_INTERVAL_MS = 5 * 60_000;
+const SOUND_POLL_INTERVAL_MS = 30_000;
 const MIN_FETCH_GAP_MS = 5_000;
 
 let inflightOrderRequest = null;
@@ -123,6 +125,7 @@ async function fetchPendingVendorRequestsCount() {
       return {
         success: true,
         count: Number(data?.pagination?.total || 0),
+        latestRequest: data?.data?.[0],
       };
     })
     .catch((error) => {
@@ -170,6 +173,10 @@ export function NotificationsProvider({ children }) {
   const [vendorRequestsCount, setVendorRequestsCount] =
     useState(0);
 
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const audioRef = useRef(null);
+  const soundHistory = useRef({ userId: null, ordersLoaded: false, latestRequest: null, seen: new Set() });
+
   const pollTimerRef = useRef(null);
   const initialLoadTimerRef = useRef(null);
 
@@ -184,99 +191,89 @@ export function NotificationsProvider({ children }) {
       ["customer", "admin", "vendor"].includes(userRole)
   );
 
- const loadNotifications = useCallback(async () => {
-  if (!canReceiveNotifications) {
-    return;
-  }
+  useEffect(() => {
+    soundHistory.current = { userId, ordersLoaded: false, latestRequest: null, seen: new Set() };
+  }, [userId, userRole]);
 
-  const orderResult =
-    await fetchOrderNotifications();
+  useEffect(() => () => {
+    void audioRef.current?.close().catch(() => {});
+    audioRef.current = null;
+  }, []);
 
-  if (
-    !orderResult.success &&
-    !orderResult.skipped
-  ) {
-    return;
-  }
-
-  const nextNotifications =
-    orderResult.data ?? null;
-
-  let nextVendorCount = null;
-
-  if (userRole === "admin") {
-    const vendorResult =
-      await fetchPendingVendorRequestsCount();
-
-    if (vendorResult.success) {
-      nextVendorCount =
-        vendorResult.count;
+  const toggleSound = useCallback(async () => {
+    if (soundEnabled) {
+      setSoundEnabled(false);
+      return true;
     }
-  }
 
-  /*
-   * Admin
-   */
-  if (userRole === "admin") {
-    /*
-     * If we successfully received a new vendor
-     * request count, update both states using
-     * that same count.
-     */
-    if (nextVendorCount !== null) {
-      setVendorRequestsCount(
-        nextVendorCount
-      );
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return false;
 
-      if (nextNotifications !== null) {
-        setNotifications(
-          mergeAdminVendorRequests(
-            nextNotifications,
-            nextVendorCount
-          )
-        );
-      }
+    try {
+      const context = audioRef.current ??= new AudioContext();
+      await context.resume();
+      if (context.state !== "running") return false;
+      playNotificationSound(context);
+      setSoundEnabled(true);
+      return true;
+    } catch {
+      return false;
+    }
+  }, [soundEnabled]);
 
+  const recordSounds = useCallback((keys, allowSound) => {
+    const { seen } = soundHistory.current;
+    const hasNew = keys.some((key) => !seen.has(key));
+    keys.forEach((key) => seen.add(key));
+    while (seen.size > 250) seen.delete(seen.values().next().value);
+
+    const context = audioRef.current;
+    if (!allowSound || !soundEnabled || !document.hasFocus() || document.visibilityState !== "visible" || context?.state !== "running") {
+      return false;
+    }
+    if (hasNew) playNotificationSound(context);
+    return keys.length > 0;
+  }, [soundEnabled]);
+
+  const loadNotifications = useCallback(async () => {
+    if (!canReceiveNotifications) {
       return;
     }
 
-    /*
-     * Vendor-request fetch was skipped/failed.
-     *
-     * Use the current count through a functional
-     * state update instead of depending on
-     * vendorRequestsCount in useCallback.
-     */
-    if (nextNotifications !== null) {
-      setVendorRequestsCount(
-        (currentVendorCount) => {
-          setNotifications(
-            mergeAdminVendorRequests(
-              nextNotifications,
-              currentVendorCount
-            )
-          );
+    const history = soundHistory.current;
+    const [orderResult, vendorResult] = await Promise.all([
+      fetchOrderNotifications(),
+      userRole === "admin" ? fetchPendingVendorRequestsCount() : null,
+    ]);
+    if (history !== soundHistory.current || history.userId !== userId) return;
 
-          return currentVendorCount;
-        }
-      );
+    const newKeys = [];
+    const baselineKeys = [];
+    if (orderResult.success) {
+      const keys = orderResult.data.map((notice) => orderSoundKey(notice, userRole));
+      (history.ordersLoaded ? newKeys : baselineKeys).push(...keys);
+      history.ordersLoaded = true;
     }
-
-    return;
-  }
-
-  /*
-   * Customer / Vendor
-   */
-  if (nextNotifications !== null) {
-    setNotifications(
-      nextNotifications
-    );
-  }
-}, [
-  canReceiveNotifications,
-  userRole,
-]);
+    if (vendorResult?.success) {
+      const latest = vendorResult.latestRequest;
+      const current = latest ? `${latest.createdAt}:${latest._id}` : "";
+      if (history.latestRequest === null || current > history.latestRequest) {
+        if (latest) {
+          (history.latestRequest === null ? baselineKeys : newKeys).push(`vendor-request:${latest._id}`);
+        }
+        history.latestRequest = current;
+      }
+      setVendorRequestsCount(vendorResult.count);
+    }
+    recordSounds(baselineKeys, false);
+    recordSounds(newKeys, true);
+    if (orderResult.success) setNotifications(orderResult.data);
+  }, [
+    canReceiveNotifications,
+    userRole,
+    userId,
+    recordSounds,
+  ]);
 
   useEffect(() => {
     if (
@@ -318,7 +315,7 @@ export function NotificationsProvider({ children }) {
             void loadNotifications();
           }
         },
-        POLL_INTERVAL_MS
+        soundEnabled ? SOUND_POLL_INTERVAL_MS : POLL_INTERVAL_MS
       );
     };
 
@@ -365,6 +362,7 @@ export function NotificationsProvider({ children }) {
     canReceiveNotifications,
     userId,
     loadNotifications,
+    soundEnabled,
   ]);
 
   useEffect(() => {
@@ -373,6 +371,20 @@ export function NotificationsProvider({ children }) {
       setVendorRequestsCount(0);
     }
   }, [canReceiveNotifications]);
+
+  useEffect(() => {
+    if (!userId || !navigator.serviceWorker) return;
+    const onPush = (event) => {
+      if (event.data?.type !== "mn-mart-notification") return;
+      const key = pushSoundKey(event.data.eventId);
+      if (!key) return;
+      const handled = recordSounds([key], Boolean(event.ports[0]));
+      event.ports[0]?.postMessage(handled);
+      if (document.visibilityState === "visible") void loadNotifications();
+    };
+    navigator.serviceWorker.addEventListener("message", onPush);
+    return () => navigator.serviceWorker.removeEventListener("message", onPush);
+  }, [userId, recordSounds, loadNotifications]);
 
   const markAsRead = useCallback(
     async (noticeId) => {
@@ -434,10 +446,14 @@ export function NotificationsProvider({ children }) {
       return [];
     }
 
-    return notifications;
+    return userRole === "admin"
+      ? mergeAdminVendorRequests(notifications, vendorRequestsCount)
+      : notifications;
   }, [
     canReceiveNotifications,
     notifications,
+    userRole,
+    vendorRequestsCount,
   ]);
 
   const visibleVendorRequestsCount =
@@ -477,6 +493,8 @@ export function NotificationsProvider({ children }) {
       markAsRead,
 
       refresh: loadNotifications,
+      soundEnabled,
+      toggleSound,
     }),
     [
       visibleNotifications,
@@ -484,6 +502,8 @@ export function NotificationsProvider({ children }) {
       totalCount,
       markAsRead,
       loadNotifications,
+      soundEnabled,
+      toggleSound,
     ]
   );
 
