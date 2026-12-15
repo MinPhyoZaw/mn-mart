@@ -5,7 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import ProductDetailsModal from "./ProductDetailsModal";
 import { SHOPPING_PRODUCT_CATEGORIES } from "../lib/shoppingCategories";
-import { normalizeWholesaleTiers } from "../lib/pricing";
+import { useCart } from "../context/CartContext";
+import { getProductPrice, normalizeWholesaleTiers } from "../lib/pricing";
 import { normalizeDescription } from "../lib/productDisplay";
 
 type ProductType = {
@@ -37,14 +38,18 @@ function getCategoryLabel(category?: string) {
 function ProductCard({
   product,
   onOpenDetails,
+  onAddToCart,
+  cartQuantity,
 }: {
   product: ProductType;
   onOpenDetails: (product: ProductType) => void;
+  onAddToCart: (product: ProductType) => void;
+  cartQuantity: number;
 }) {
   const description = normalizeDescription(product.description);
   const wholesaleTier = normalizeWholesaleTiers(product.wholesaleTiers)[0];
   return (
-    <article className="group min-w-0">
+    <article className="group flex h-full min-w-0 flex-col rounded-2xl border border-gray-100 bg-white p-2 shadow-sm transition-shadow hover:shadow-md sm:p-3">
       <button
         type="button"
         onClick={() => onOpenDetails(product)}
@@ -63,7 +68,7 @@ function ProductCard({
         />
       </button>
 
-      <div className="pt-2">
+      <div className="flex flex-1 flex-col pt-2">
         <button
           type="button"
           onClick={() => onOpenDetails(product)}
@@ -108,13 +113,22 @@ function ProductCard({
           ) : null}
         </div>
 
-        <button
-          type="button"
-          onClick={() => onOpenDetails(product)}
-          className="mt-2 flex h-8 w-full items-center justify-center rounded-lg bg-orange-500 text-[11px] font-medium text-white transition-colors hover:bg-orange-600 md:text-xs"
-        >
-          See Details
-        </button>
+        <div className="mt-auto pt-3">
+          <button
+            type="button"
+            onClick={() => {
+              if (!product.shopId) {
+                onOpenDetails(product);
+                return;
+              }
+              onAddToCart(product);
+            }}
+            aria-label={`${product.shopId ? "Add to cart:" : "See details:"} ${product.name}`}
+            className="flex min-h-11 w-full items-center justify-center rounded-xl bg-emerald-700 px-2 text-xs font-semibold text-white hover:bg-emerald-800"
+          >
+            {product.shopId ? (cartQuantity ? `Add another (${cartQuantity} in cart)` : "Add to cart") : "See details"}
+          </button>
+        </div>
       </div>
     </article>
   );
@@ -124,58 +138,79 @@ export default function ProductCarouselClient({
   products,
   heading,
   category,
+  theme = "grid",
 }: {
   products: ProductType[];
   heading?: string;
   category?: string;
+  theme?: "grid" | "featured" | "offers";
 }) {
+  const { addToCart, cartItems } = (useCart as unknown as () => {
+    addToCart: (item: unknown) => void;
+    cartItems: { _id: string; shopId: string; quantity: number }[];
+  })();
+  const [added, setAdded] = useState({ name: "", count: 0 });
   const [selectedProduct, setSelectedProduct] = useState<ProductType | null>(null);
 
   if (!products.length) return null;
 
-  const openDetails = (product: ProductType) => {
-    setSelectedProduct(product);
-  };
+  function addProduct(product: ProductType) {
+    const price = getProductPrice(product);
+    addToCart({
+      ...product,
+      price,
+      basePrice: price,
+      quantity: 1,
+      vendorId: product.vendorId || product.shopId,
+    });
+    setAdded((previous) => ({ name: product.name, count: previous.count + 1 }));
+  }
+
+  const featured = theme === "featured";
+  const shelfClass = featured
+    ? "rounded-3xl border border-orange-100 bg-orange-50 px-4 sm:px-6"
+    : theme === "offers"
+      ? "rounded-3xl border border-rose-100 bg-rose-50 px-4 sm:px-6"
+      : "";
 
   return (
     <>
-      <section className="mx-auto w-[96%] py-5 md:w-[90%] md:py-8">
+      <section className={`mx-auto py-5 md:py-8 ${shelfClass}`}>
         {heading ? (
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-lg font-semibold text-gray-800 md:text-2xl">
               {heading}
             </h2>
 
-            <Link
+            {theme === "grid" && <Link
               href={`/shopping?category=${encodeURIComponent(category || "guess-you-like")}`}
               className="text-xs font-medium text-orange-600 hover:underline md:text-sm"
             >
               View all
-            </Link>
+            </Link>}
           </div>
         ) : null}
 
         <div
-          className="
-            grid
-            grid-cols-2
-            gap-x-2.5
-            gap-y-6
-            sm:grid-cols-3
-            md:grid-cols-4
-            lg:grid-cols-6
-            md:gap-x-3
-            md:gap-y-7
-          "
+          tabIndex={featured ? 0 : undefined}
+          aria-label={featured ? "Swipe through featured products" : undefined}
+          className={featured
+            ? "grid snap-x auto-cols-[74%] grid-flow-col gap-4 overflow-x-auto pb-3 sm:auto-cols-[32%] lg:auto-cols-[23%] [&>article]:snap-start"
+            : "grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6"}
         >
           {products.map((product) => (
             <ProductCard
               key={product._id}
               product={product}
-              onOpenDetails={() => openDetails(product)}
+              onOpenDetails={setSelectedProduct}
+              onAddToCart={addProduct}
+              cartQuantity={cartItems.find((item) => item._id === product._id && item.shopId === product.shopId)?.quantity || 0}
             />
           ))}
         </div>
+        <p aria-live="polite" className="sr-only">
+          {added.name && <span key={added.count}>{added.name} added to cart.</span>}
+        </p>
       </section>
 
       <ProductDetailsModal
