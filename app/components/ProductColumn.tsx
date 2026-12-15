@@ -146,9 +146,10 @@ const getTagAliases = (
   );
 };
 
-async function fetchProductsByTag(
+export async function fetchProductsByTag(
   tagName?: string,
-  limit = 10
+  limit = 10,
+  filters: { maxPrice?: number; wholesale?: boolean } = {},
 ): Promise<ProductType[]> {
   await connectDB();
 
@@ -165,6 +166,9 @@ async function fetchProductsByTag(
     type: "product",
     isAvailable: true,
   };
+
+  if (filters.maxPrice !== undefined) itemQuery.price = { $lt: filters.maxPrice };
+  if (filters.wholesale) itemQuery["wholesaleTiers.0"] = { $exists: true };
 
   const tagAliases =
     getTagAliases(tagName);
@@ -290,6 +294,8 @@ async function fetchProductsByTag(
    * records until the Product collection is no longer
    * required.
    */
+
+  if (filters.maxPrice !== undefined || filters.wholesale) return [];
 
   const productQuery: Record<
     string,

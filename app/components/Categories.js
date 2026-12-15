@@ -33,7 +33,7 @@ const categories = [
   },
 ];
 
-export default function Categories() {
+export default function Categories({ includeShopping = true }) {
   return (
     <section className="mx-auto w-[94%] py-7 md:w-[90%] md:py-10">
       <div className="mb-4 md:mb-6">
@@ -42,8 +42,8 @@ export default function Categories() {
         </h2>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-        {categories.map((category) => (
+      <div className="grid grid-cols-2 gap-3 md:flex md:[&>a]:flex-1 md:gap-4">
+        {categories.filter((category) => includeShopping || category.name !== "Shopping").map((category) => (
           <Link
             key={category.name}
             href={category.link}
