@@ -7,11 +7,13 @@ import SeptemberVendorPromotion from './components/SeptemberVendorPromotion';
 
 import TicketAdsSection from './components/TicketAdsSection';
 import ShoppingCategoryShowcase from './components/ShoppingCategoryShowcase';
+import HomeCategoryCarousel from "./components/HomeCategoryCarousel";
 import IOSInstallGuide from "./components/IOSInstallGuide";
 
 export default function HomePage() {
   return (
     <div className='w-[90%] mx-auto'>
+      <HomeCategoryCarousel />
       <ShoppingCategoryShowcase />
        {/* <ProductColumn tagName="NewArrival" title="New Arrival" /> */}
       <PromoBanner/>
