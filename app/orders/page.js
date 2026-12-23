@@ -13,6 +13,8 @@ const button = 'rounded-xl border border-green-200 px-4 py-3 text-sm font-semibo
 function OrderCard({ order }) {
   const progress = orderProgress(order);
   const timeline = orderTimeline(order);
+  const isDelivered = timeline.some((step) => step.status === 'delivered' && step.current);
+  const completedTime = isDelivered ? date(order.delivery.deliveredAt) : null;
   return <article className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0"><h2 className="break-all font-semibold text-gray-900">{order.hotelReference || order.orderId || order._id}</h2>
@@ -27,6 +29,14 @@ function OrderCard({ order }) {
       <p className="rounded-lg bg-green-50 px-3 py-2 text-green-900">{progress.label}</p>
       <p className="rounded-lg bg-gray-100 px-3 py-2 text-gray-800">Payment: {statusLabel(order.paymentStatus)}</p>
     </div>
+    {isDelivered && (
+      <p className="mt-3 text-sm text-gray-700">
+        <span className="font-semibold">Completed on</span>{' '}
+        {completedTime
+          ? <><time dateTime={new Date(order.delivery.deliveredAt).toISOString()}>{completedTime}</time> (Myanmar time)</>
+          : 'Date and time unavailable'}
+      </p>
+    )}
     <details className="mt-4 border-t border-gray-100 pt-3">
       <summary className="cursor-pointer py-2 font-semibold text-green-800">Order details & progress</summary>
       <dl className="my-4 grid grid-cols-2 gap-3 text-sm"><dt>Order status</dt><dd>{statusLabel(order.orderStatus)}</dd><dt>Shop response</dt><dd>{statusLabel(order.vendorStatus)}</dd><dt>Payment status</dt><dd>{statusLabel(order.paymentStatus)}</dd></dl>

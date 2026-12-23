@@ -6,7 +6,7 @@ import { customerOrderQuery } from '../../app/lib/delivery.js';
 
 // Run the real route with deterministic database/auth dependencies.
 const source = readFileSync(new URL('../../app/api/orders/route.js', import.meta.url), 'utf8');
-function route({ authorized = true, rows = [], rooms = [] } = {}) {
+function route({ authorized = true, rows = [], rooms = [], deliveries = [] } = {}) {
   const calls = {};
   const query = (value) => ({ select(fields) { calls.fields ??= []; calls.fields.push(fields); return this; }, sort() { return this; }, skip(value) { calls.skip = value; return this; }, limit(value) { calls.limit = value; return this; }, async lean() { return value; } });
   const modules = {
@@ -17,7 +17,7 @@ function route({ authorized = true, rows = [], rooms = [] } = {}) {
     '../../lib/delivery': { customerOrderQuery },
     '../../models/Item': { default: { find: (filter) => { calls.roomFilter = filter; return query(rooms); } } },
     '../../models/Order': { default: { find: (filter) => { calls.owner = filter; return query(rows); }, countDocuments: async (filter) => { calls.countOwner = filter; return rows.length; } } },
-    '../../models/Delivery': { default: { find: (filter) => { calls.deliveries = filter; return query([]); } } },
+    '../../models/Delivery': { default: { find: (filter) => { calls.deliveries = filter; return query(deliveries); } } },
     '../../models/Shop': { default: { find: (filter) => { calls.shops = filter; return query([{ _id: 'shop-a', name: 'မြစ်ကြီးနားဆိုင်', phone: '099999999' }]); } } },
   };
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
@@ -63,4 +63,23 @@ test('hotel receipts expose the booked customer name, hotel phone, and room type
   assert.equal(response.body.data[0].hotelReference, 'MH-0001');
   assert.equal(response.body.data[0].customerName, 'Hotel Guest');
   assert.equal(response.body.data[1].customerName, null);
+});
+
+test('completed orders use the recorded delivery time and support older delivery events', async () => {
+  const deliveredAt = '2026-12-23T05:30:00.000Z';
+  const olderEvent = { status: 'delivered', at: '2026-12-22T05:30:00.000Z' };
+  const deliveries = [
+    { orderId: 'current', status: 'delivered', deliveredAt, events: [olderEvent] },
+    { orderId: 'legacy', status: 'delivered', events: [olderEvent] },
+    { orderId: 'no-time', status: 'delivered', updatedAt: deliveredAt },
+    { orderId: 'in-progress', status: 'out_for_delivery', events: [olderEvent] },
+  ];
+  const rows = deliveries.map(({ orderId }) => ({ _id: orderId, serviceType: 'shopping' }));
+  const { GET, calls } = route({ rows, deliveries });
+  const response = await GET({ url: 'http://test/api/orders' });
+  assert.equal(response.status, 200);
+  assert.ok(calls.fields.some((fields) => fields.split(' ').includes('deliveredAt')));
+  assert.deepEqual(response.body.data.map(({ delivery }) => delivery.deliveredAt), [
+    deliveredAt, olderEvent.at, null, null,
+  ]);
 });
