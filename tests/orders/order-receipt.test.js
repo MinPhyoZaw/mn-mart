@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
 import mongoose from "mongoose";
 import * as checkoutGroups from "../../app/lib/checkoutOrderGroups.js";
+import * as receiptPdf from "../../app/lib/orderReceiptPdf.js";
 import * as receipt from "../../app/lib/orderReceipt.js";
 
 const orderA = "1".repeat(24);
@@ -29,7 +31,7 @@ function fixture({ role = "customer", userId = "owner", secondStatus = "confirme
   ];
   const query = (value) => ({ select() { return this; }, sort() { return this; }, async lean() { return value; } });
   const mods = {
-    "node:fs/promises": { readFile: async () => Buffer.from("logo") },
+    "node:fs/promises": { readFile },
     "node:path": { default: { join: (...segments) => segments.join("/") } },
     mongoose: { default: mongoose },
     "../../../../lib/mongodb": { default: async () => {} },
@@ -38,6 +40,7 @@ function fixture({ role = "customer", userId = "owner", secondStatus = "confirme
       : { ok: false, response: new Response(null, { status: 403 }) } },
     "../../../../lib/checkoutOrderGroups": checkoutGroups,
     "../../../../lib/orderReceipt": receipt,
+    "../../../../lib/orderReceiptPdf": receiptPdf,
     "../../../../models/Shop": { default: { find: () => query([{ _id: shopA, name: "Shop A" }, { _id: shopB, name: "Shop B" }]) } },
     "../../../../models/Order": { default: {
       findOne: (filter) => query(rows.find((row) =>
@@ -64,13 +67,16 @@ test("a customer sees the approved checkout in one receipt with an exact combine
   assert.equal(response.headers.get("cache-control"), "private, no-store");
 });
 
-test("admin can download the combined receipt without the viewer controls", async () => {
-  const response = await fixture({ role: "admin", userId: "staff" })(orderA, "?download=1");
-  assert.equal(response.status, 200);
-  assert.equal(response.headers.get("content-disposition"), 'attachment; filename="Manaw-Mart-ORD-1.html"');
-  const html = await response.text();
-  assert.ok(html.includes("28,000 MMK"));
-  assert.ok(!html.includes("Download receipt"));
+test("customer and admin can download the checkout as a PDF", async () => {
+  for (const access of [{}, { role: "admin", userId: "staff" }]) {
+    const response = await fixture(access)(orderA, "?download=1");
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("content-type"), "application/pdf");
+    assert.equal(response.headers.get("content-disposition"), 'attachment; filename="Manaw-Mart-ORD-1.pdf"');
+    const pdf = Buffer.from(await response.arrayBuffer());
+    assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
+    assert.ok(pdf.toString("latin1").includes("%%EOF"));
+  }
 });
 
 test("receipts are unavailable to other customers, vendors, and partially approved checkouts", async () => {

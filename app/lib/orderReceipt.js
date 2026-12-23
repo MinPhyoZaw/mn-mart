@@ -15,21 +15,25 @@ const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]
 );
 
-const money = (amount) => `${Number(amount).toLocaleString("en-US")} MMK`;
+export const receiptMoney = (amount) => `${Number(amount).toLocaleString("en-US")} MMK`;
+
+export const receiptPaymentName = (provider) => paymentNames[provider] || "Not available";
+export const receiptTotal = (orders) => orders.reduce((sum, order) => sum + Number(order.totalAmount), 0);
+export const receiptPlacedAt = (timestamp) => timestamp
+  ? new Date(timestamp).toLocaleString("en-GB", { timeZone: "Asia/Yangon" })
+  : "";
 
 export function renderOrderReceipt({ orders, logo, downloadUrl, backUrl }) {
   const first = orders[0];
   const orderNumber = first.orderId || first._id;
-  const placedAt = first.createdAt
-    ? new Date(first.createdAt).toLocaleString("en-GB", { timeZone: "Asia/Yangon" })
-    : "";
-  const total = orders.reduce((sum, order) => sum + Number(order.totalAmount), 0);
+  const placedAt = receiptPlacedAt(first.createdAt);
+  const total = receiptTotal(orders);
   const shops = orders.map((order) => `
     <section class="shop">
       <h2>${escapeHtml(order.shopName || "Shop")}</h2>
       <ul>${(order.items || []).map((item) => `
         <li><span>${escapeHtml(item.name)} × ${escapeHtml(item.quantity)}</span>
-        <span>${money(item.lineTotal ?? Number(item.quantity) * Number(item.price))}</span></li>`).join("")}</ul>
+        <span>${receiptMoney(item.lineTotal ?? Number(item.quantity) * Number(item.price))}</span></li>`).join("")}</ul>
     </section>`).join("");
   const header = downloadUrl ? `
     <header><a href="${escapeHtml(backUrl)}" aria-label="Back to orders">←</a>
@@ -56,7 +60,7 @@ header .download{background:#fff;color:#084734}
 main{max-width:36rem;margin:16px auto;padding:0 12px}
 .receipt{border:1px solid #d9e2d9;border-radius:18px;background:white;padding:clamp(16px,5vw,32px)}
 .brand{text-align:center}
-.mark{height:35px;width:51px;overflow:hidden;margin:0 auto}
+.mark{height:23px;width:51px;overflow:hidden;margin:0 auto}
 .mark img{display:block;width:130px;max-width:none;transform:translate(-42px,-40px)}
 .brand p{margin:6px 0 18px;font-size:1.15rem;font-weight:750;color:#084734}
 .order{margin:0;font-weight:750}
@@ -84,8 +88,8 @@ ${header}
   </div>
   ${shops}
   <dl class="payment">
-    <div class="total"><dt>Total paid</dt><dd>${money(total)}</dd></div>
-    <div><dt>Payment method</dt><dd>${escapeHtml(paymentNames[first.paymentProvider] || "Not available")}</dd></div>
+    <div class="total"><dt>Total paid</dt><dd>${receiptMoney(total)}</dd></div>
+    <div><dt>Payment method</dt><dd>${escapeHtml(receiptPaymentName(first.paymentProvider))}</dd></div>
   </dl>
   <p class="paid">Paid</p>
 </article></main>

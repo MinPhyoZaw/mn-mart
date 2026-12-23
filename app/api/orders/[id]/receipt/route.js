@@ -5,6 +5,7 @@ import connectDB from "../../../../lib/mongodb";
 import { requireAuth } from "../../../../lib/routeAuth";
 import { checkoutKey, checkoutOrderFilter } from "../../../../lib/checkoutOrderGroups";
 import { canViewOrderReceipt, renderOrderReceipt } from "../../../../lib/orderReceipt";
+import { renderOrderReceiptPdf } from "../../../../lib/orderReceiptPdf";
 import Order from "../../../../models/Order";
 import Shop from "../../../../models/Shop";
 
@@ -46,10 +47,22 @@ export async function GET(req, { params }) {
     const icon = await readFile(path.join(process.cwd(), "public", "icons", "icon-192.png"));
     const shops = await Shop.find({ _id: { $in: orders.map((order) => order.shopId) } }).select("name").lean();
     const shopNames = new Map(shops.map((shop) => [String(shop._id), shop.name]));
+    const receiptOrders = orders.map((order) => ({ ...order, shopName: shopNames.get(String(order.shopId)) }));
+    if (download) {
+      const myanmarFont = await readFile(path.join(process.cwd(), "app", "lib", "receipt-fonts", "NotoSansMyanmar-Regular.ttf"));
+      const pdf = await renderOrderReceiptPdf({ orders: receiptOrders, logo: icon, myanmarFont });
+      return new Response(new Uint8Array(pdf), { headers: {
+        ...privateHeaders,
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="Manaw-Mart-${filename}.pdf"`,
+        "X-Content-Type-Options": "nosniff",
+      } });
+    }
+
     const html = renderOrderReceipt({
-      orders: orders.map((order) => ({ ...order, shopName: shopNames.get(String(order.shopId)) })),
+      orders: receiptOrders,
       logo: `data:image/png;base64,${icon.toString("base64")}`,
-      downloadUrl: download ? null : `/api/orders/${id}/receipt?download=1`,
+      downloadUrl: `/api/orders/${id}/receipt?download=1`,
       backUrl: auth.user.role === "admin" ? "/admindashboard" : "/orders",
     });
 
@@ -59,7 +72,6 @@ export async function GET(req, { params }) {
       "Content-Security-Policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "no-referrer",
-      ...(download ? { "Content-Disposition": `attachment; filename="Manaw-Mart-${filename}.html"` } : {}),
     } });
   } catch (error) {
     console.error("Unable to generate order receipt:", error?.message);
