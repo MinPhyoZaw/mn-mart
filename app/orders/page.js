@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { canViewOrderReceipt } from '../lib/orderReceipt';
 import { groupCheckoutOrders } from '../lib/checkoutOrderGroups';
 import { useAuth } from '../context/AuthContext';
 import { createOrdersLoader, orderProgress, orderTimeline, statusLabel } from '../lib/customerOrders';
@@ -10,6 +11,18 @@ import { createOrdersLoader, orderProgress, orderTimeline, statusLabel } from '.
 const money = (value) => Number.isFinite(Number(value)) ? `${Number(value).toLocaleString('en-US')} MMK` : 'Not available';
 const date = (value) => value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toLocaleString('en-GB', { timeZone: 'Asia/Yangon' }) : null;
 const button = 'rounded-xl border border-green-200 px-4 py-3 text-sm font-semibold text-green-800 hover:bg-green-50 disabled:opacity-50';
+
+function OrderReceiptLink({ id, orders }) {
+  if (!canViewOrderReceipt(orders)) return null;
+  return (
+    <section className="mt-4 border-t border-gray-100 pt-4">
+      <h3 className="text-base font-semibold text-gray-900">Receipt</h3>
+      <a className={`${button} mt-2 block text-center`} href={`/api/orders/${id}/receipt`}>
+        View Receipt
+      </a>
+    </section>
+  );
+}
 
 function OrderCard({ order }) {
   const progress = orderProgress(order);
@@ -44,6 +57,7 @@ function OrderCard({ order }) {
       <ul className="space-y-3 border-t border-gray-100 py-4 text-sm">{order.items?.map((item, index) => <li key={item._id || index} className="flex flex-wrap justify-between gap-2"><span className="break-words">{item.name} · {item.quantity} × {money(item.price)}</span><span>{money(item.lineTotal)}</span></li>)}</ul>
       <DeliveryProgress order={order} />
     </details>
+    <OrderReceiptLink id={order._id} orders={[order]} />
   </article>;
 }
 
@@ -99,6 +113,7 @@ function CheckoutOrderCard({ group }) {
           ))}
         </div>
       </details>
+      <OrderReceiptLink id={group.id} orders={group.orders} />
     </article>
   );
 }

@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
+import { canViewOrderReceipt } from "../lib/orderReceipt";
 import { groupCheckoutOrders } from "../lib/checkoutOrderGroups";
 
 
@@ -112,6 +113,15 @@ function OrderItems({ items }) {
   );
 }
 
+function DownloadOrderReceipt({ id, orders }) {
+  if (!canViewOrderReceipt(orders)) return null;
+  return (
+    <a href={`/api/orders/${id}/receipt?download=1`} className="inline-flex rounded-xl border border-emerald-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-50">
+      Download receipt
+    </a>
+  );
+}
+
 function GroupedCheckout({ group, processingAction, onAction, onReceipt }) {
   const first = group.orders[0];
   const receipts = [...new Set(group.orders.map((order) => order.receiptImage).filter(Boolean))];
@@ -144,6 +154,7 @@ function GroupedCheckout({ group, processingAction, onAction, onReceipt }) {
             View payment receipt{receipts.length > 1 ? ` ${index + 1}` : ""}
           </button>
         ))}
+        <DownloadOrderReceipt id={group.id} orders={group.orders} />
         {hasPending && canApproveTogether && (
           <button
             type="button"
@@ -599,6 +610,8 @@ export default function AdminOrderManager() {
                         </div>
                       </button>
                     </div>
+
+                    <DownloadOrderReceipt id={order._id} orders={[order]} />
 
                     {/* Actions */}
                     {isPending ? (

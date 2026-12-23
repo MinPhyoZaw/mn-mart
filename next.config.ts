@@ -26,6 +26,10 @@ const runtimeCaching = [
 ];
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["pdfkit"],
+  outputFileTracingIncludes: {
+    "/api/orders/*/receipt": ["./app/lib/receipt-fonts/*.ttf", "./public/icons/icon-192.png"],
+  },
   images: {
     remotePatterns: [
       // Supabase Storage

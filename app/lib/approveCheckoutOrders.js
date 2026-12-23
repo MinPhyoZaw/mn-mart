@@ -1,3 +1,5 @@
+import { checkoutKey, checkoutOrderFilter } from "./checkoutOrderGroups.js";
+
 export const pendingOrderPayment = {
   orderStatus: "pending",
   paymentStatus: "pending",
@@ -16,11 +18,6 @@ function reviewError(message, status = 409) {
   return Object.assign(new Error(message), { status });
 }
 
-function checkoutKey(order) {
-  const match = /^(.+):([a-f0-9]{24})$/.exec(order.idempotencyKey || "");
-  return match?.[2] === String(order.shopId) ? match[1] : null;
-}
-
 // Run inside one database transaction so payment confirmation is all-or-nothing.
 export async function approveCheckoutOrders(Order, id, session) {
   const anchor = await Order.findById(id).session(session).lean();
@@ -31,12 +28,7 @@ export async function approveCheckoutOrders(Order, id, session) {
     throw reviewError("This order is not part of a shopping checkout.");
   }
 
-  const prefix = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const candidates = await Order.find({
-    customerId: anchor.customerId,
-    serviceType: "shopping",
-    idempotencyKey: { $regex: `^${prefix}:[a-f0-9]{24}$` },
-  }).session(session).lean();
+  const candidates = await Order.find(checkoutOrderFilter(anchor, key)).session(session).lean();
   const orders = candidates.filter((order) => checkoutKey(order) === key);
   if (orders.length < 2) throw reviewError("This checkout has fewer than two shop orders.");
 
