@@ -82,3 +82,17 @@ export function groupCheckoutOrders(orders) {
   }
   return [...groups.values()];
 }
+
+export function checkoutKey(order) {
+  const match = /^(.+):([a-f0-9]{24})$/.exec(order.idempotencyKey || "");
+  return match?.[2] === String(order.shopId?._id ?? order.shopId) ? match[1] : null;
+}
+
+export function checkoutOrderFilter(anchor, key) {
+  const prefix = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return {
+    customerId: anchor.customerId,
+    serviceType: "shopping",
+    idempotencyKey: { $regex: `^${prefix}:[a-f0-9]{24}$` },
+  };
+}
