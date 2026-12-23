@@ -28,7 +28,7 @@ export default function CheckoutPage() {
   const [uploadingReceipt, setUploadingReceipt] = useState(false);
   const [message, setMessage] = useState("");
   const [authChecking, setAuthChecking] = useState(true);
-  const [checkoutKey] = useState(() => crypto.randomUUID());
+  const [checkoutKey, setCheckoutKey] = useState(() => crypto.randomUUID());
 
   useEffect(() => {
     if (authLoading) return;
@@ -138,6 +138,7 @@ export default function CheckoutPage() {
       }
 
       clearCart();
+      setCheckoutKey(crypto.randomUUID());
       setMessage("Your order has been placed. Please wait for confirmation");
       setTimeout(() => router.push("/"), 1200);
     } catch {

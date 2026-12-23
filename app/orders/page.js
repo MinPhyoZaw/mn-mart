@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { groupCheckoutOrders } from '../lib/checkoutOrderGroups';
 import { useAuth } from '../context/AuthContext';
 import { createOrdersLoader, orderProgress, orderTimeline, statusLabel } from '../lib/customerOrders';
 
@@ -12,7 +13,6 @@ const button = 'rounded-xl border border-green-200 px-4 py-3 text-sm font-semibo
 
 function OrderCard({ order }) {
   const progress = orderProgress(order);
-  const timeline = orderTimeline(order);
   const placedAt = date(order.createdAt);
   return <article className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -42,11 +42,65 @@ function OrderCard({ order }) {
         <dt>Payment status</dt><dd>{statusLabel(order.paymentStatus)}</dd>
       </dl>
       <ul className="space-y-3 border-t border-gray-100 py-4 text-sm">{order.items?.map((item, index) => <li key={item._id || index} className="flex flex-wrap justify-between gap-2"><span className="break-words">{item.name} · {item.quantity} × {money(item.price)}</span><span>{money(item.lineTotal)}</span></li>)}</ul>
-      <h3 className="mb-3 font-semibold">{timeline.length ? 'Delivery progress' : 'Order progress'}</h3>
-      {timeline.length ? <ol className="space-y-4 border-l-2 border-green-100 pl-4">{timeline.map((step) => <li key={step.status} aria-current={step.current ? 'step' : undefined} className={step.reached ? 'text-green-900' : 'text-gray-500'}><p className={step.current ? 'font-bold' : ''}>{step.reached ? '✓ ' : ''}{step.label}{step.current ? ' · Current' : ''}</p>{date(step.at) && <p className="text-xs">{date(step.at)} (Myanmar time)</p>}</li>)}</ol> : <p>{progress.label}</p>}
-      {date(order.delivery?.updatedAt) && order.serviceType === 'shopping' && <p className="mt-4 text-xs text-gray-500">Delivery last updated: {date(order.delivery.updatedAt)} (Myanmar time)</p>}
+      <DeliveryProgress order={order} />
     </details>
   </article>;
+}
+
+function DeliveryProgress({ order }) {
+  const timeline = orderTimeline(order);
+  const progress = orderProgress(order);
+  return <>
+      <p className="mb-3 font-semibold">{timeline.length ? 'Delivery progress' : 'Order progress'}</p>
+      {timeline.length ? <ol className="space-y-4 border-l-2 border-green-100 pl-4">{timeline.map((step) => <li key={step.status} aria-current={step.current ? 'step' : undefined} className={step.reached ? 'text-green-900' : 'text-gray-500'}><p className={step.current ? 'font-bold' : ''}>{step.reached ? '✓ ' : ''}{step.label}{step.current ? ' · Current' : ''}</p>{date(step.at) && <p className="text-xs">{date(step.at)} (Myanmar time)</p>}</li>)}</ol> : <p>{progress.label}</p>}
+      {date(order.delivery?.updatedAt) && order.serviceType === 'shopping' && <p className="mt-4 text-xs text-gray-500">Delivery last updated: {date(order.delivery.updatedAt)} (Myanmar time)</p>}
+  </>;
+}
+
+function CheckoutOrderCard({ group }) {
+  if (group.orders.length === 1) return <OrderCard order={group.orders[0]} />;
+  const placedAt = date(group.createdAt);
+  return (
+    <article className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-semibold text-gray-900">{group.orderNumber || group.id}</h2>
+          <p className="mt-1 text-sm text-gray-600">
+            Order placed {placedAt ? <><time dateTime={new Date(group.createdAt).toISOString()}>{placedAt}</time> (Myanmar time)</> : 'at an unavailable time'}
+          </p>
+        </div>
+        <p className="font-bold text-green-800">{money(group.totalAmount)}</p>
+      </div>
+      <details className="mt-4 border-t border-gray-100 pt-3">
+        <summary className="cursor-pointer py-2 font-semibold text-green-800">Order details & progress</summary>
+        <div className="mt-3 space-y-4">
+          {group.orders.map((order) => (
+            <section key={order._id} className="rounded-xl border border-gray-200 p-4">
+              <div className="flex flex-wrap justify-between gap-2">
+                <h3 className="font-semibold text-gray-900">{order.shopName || 'Shop'}</h3>
+                <p className="font-semibold text-green-800">{money(order.totalAmount)}</p>
+              </div>
+              <ul className="my-3 space-y-2 text-sm">
+                {order.items?.map((item, index) => (
+                  <li key={item._id || index} className="flex flex-wrap justify-between gap-2">
+                    <span>{item.name} × {item.quantity}</span><span>{money(item.lineTotal)}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-sm font-medium text-green-900">{orderProgress(order).label}</p>
+              <p className="text-sm text-gray-700">Payment {statusLabel(order.paymentStatus)}</p>
+              {orderTimeline(order).length > 0 && (
+                <details className="mt-2 text-sm">
+                  <summary className="cursor-pointer text-green-800">Track this shop</summary>
+                  <div className="mt-2"><DeliveryProgress order={order} /></div>
+                </details>
+              )}
+            </section>
+          ))}
+        </div>
+      </details>
+    </article>
+  );
 }
 
 function CustomerOrders({ customerId }) {
@@ -57,7 +111,7 @@ function CustomerOrders({ customerId }) {
   const loader = useRef(null);
   useEffect(() => {
     const controller = createOrdersLoader({
-      fetcher: (signal) => fetch(`/api/orders?page=${page}&limit=10`, { signal, cache: 'no-store', credentials: 'include' }),
+      fetcher: (signal) => fetch(`/api/orders?page=${page}&limit=10&groupByCheckout=1`, { signal, cache: 'no-store', credentials: 'include' }),
       onChange: (value) => setState({ ...value, page }),
       onUnauthorized: () => { setState({ page, data: null, loading: false, error: 'Your session has expired. Please sign in again.' }); router.replace('/login'); },
       visibility: () => document.visibilityState === 'visible',
@@ -75,7 +129,7 @@ function CustomerOrders({ customerId }) {
     {state.error && <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-red-800"><p>{state.error}</p>{orders && <p className="mt-2 text-sm">Showing previously loaded orders.</p>}<button className={`${button} mt-3`} disabled={state.loading} onClick={() => loader.current?.load()}>Retry</button></div>}
     {state.loading && !orders && <p role="status" className="py-10 text-center text-gray-600">Loading your orders…</p>}
     {orders?.length === 0 && <div className="rounded-2xl bg-white p-8 text-center"><h2 className="text-lg font-semibold">No orders yet</h2><p className="my-3 text-gray-600">Your orders will appear here after checkout.</p><Link className={button} href="/shops">Browse shops</Link></div>}
-    <div className="space-y-4" aria-busy={state.loading}>{orders?.map((order) => <OrderCard key={order._id} order={order} />)}</div>
+    <div className="space-y-4" aria-busy={state.loading}>{orders && groupCheckoutOrders(orders).map((group) => <CheckoutOrderCard key={group.id} group={group} />)}</div>
     {pagination && (pagination.totalPages > 1 || page > 1) && <nav aria-label="Orders pagination" className="mt-6 flex items-center justify-between gap-3"><button className={button} disabled={page === 1 || state.loading} onClick={() => setPage(page - 1)}>Previous</button><span className="text-sm text-gray-600">Page {pagination.page} of {Math.max(pagination.totalPages, page)}</span><button className={button} disabled={!pagination.hasNextPage || state.loading} onClick={() => setPage(page + 1)}>Next</button></nav>}
   </>;
 }
