@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import connectDB from "../../../lib/mongodb";
 import { requireAuth } from "../../../lib/routeAuth";
 import Order from "../../../models/Order";
+import { attachCheckoutGroups, checkoutOrderPagePipeline } from "../../../lib/checkoutOrderGroups";
 
 export async function GET(req) {
   try {
@@ -13,8 +14,11 @@ export async function GET(req) {
 
     await connectDB();
 
+    const filter = { serviceType: { $ne: "transportation" } };
+    const groups = await Order.aggregate(checkoutOrderPagePipeline(filter, 1, 50, false));
     const orders = await Order.find({
-      serviceType: { $ne: "transportation" },
+      ...filter,
+      _id: { $in: groups.flatMap((group) => group.orderIds) },
     })
       .select(
         [
@@ -45,13 +49,11 @@ export async function GET(req) {
       )
       .populate("vendorId", "vendorName")
       .populate("shopId", "name")
-      .sort({ createdAt: -1 })
-      .limit(50)
       .lean();
 
     return NextResponse.json({
       success: true,
-      data: orders,
+      data: attachCheckoutGroups(groups, orders),
     });
   } catch (error) {
     console.error(

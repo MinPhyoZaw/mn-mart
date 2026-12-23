@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
+import { groupCheckoutOrders } from "../lib/checkoutOrderGroups";
 
 
 function InfoBox({ label, value }) {
@@ -111,6 +112,69 @@ function OrderItems({ items }) {
   );
 }
 
+function GroupedCheckout({ group, processingAction, onAction, onReceipt }) {
+  const first = group.orders[0];
+  const receipts = [...new Set(group.orders.map((order) => order.receiptImage).filter(Boolean))];
+  const placedAt = group.createdAt && new Date(group.createdAt).toLocaleString("en-GB", { timeZone: "Asia/Yangon" });
+  return (
+    <article className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+      <div className="flex flex-wrap justify-between gap-3 border-b border-gray-100 bg-gray-50 px-5 py-4">
+        <div>
+          <h3 className="font-semibold text-gray-900">Order {group.orderNumber || group.id}</h3>
+          {placedAt && <p className="text-sm text-gray-600">Order placed {placedAt} (Myanmar time)</p>}
+        </div>
+        <p className="font-semibold text-gray-900">{formatMoney(group.totalAmount)}</p>
+      </div>
+      <div className="space-y-4 p-5">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <InfoBox label="Customer" value={first.customerName} />
+          <InfoBox label="Phone" value={first.customerPhone} />
+          <InfoBox label="Ward / ရပ်ကွက်" value={first.ward} />
+          <InfoBox label="Customer Address" value={first.customerAddress} />
+        </div>
+        {receipts.map((receipt, index) => (
+          <button key={receipt} type="button" onClick={() => onReceipt(receipt)} className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-800">
+            View payment receipt{receipts.length > 1 ? ` ${index + 1}` : ""}
+          </button>
+        ))}
+        <div className="space-y-4">
+          {group.orders.map((order) => (
+            <section key={order._id} className="space-y-3 rounded-xl border border-gray-200 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h4 className="font-semibold text-gray-900">{order.shopId?.name || "Shop"}</h4>
+                  <p className="text-sm text-gray-600">{order.vendorId?.vendorName || "Vendor unavailable"} · {order.orderId}</p>
+                </div>
+                <p className="font-semibold text-gray-900">{formatMoney(order.totalAmount)}</p>
+              </div>
+              <OrderItems items={order.items} />
+              <p className="text-sm capitalize text-gray-700">
+                {order.orderStatus || "pending"} · Shop response {order.vendorStatus || "pending"}
+              </p>
+              {order.orderStatus === "pending" && (
+                <div className="flex flex-wrap gap-2">
+                  {["reject", "approve"].map((action) => (
+                    <button
+                      key={action}
+                      type="button"
+                      disabled={Boolean(processingAction)}
+                      aria-busy={processingAction?.id === order._id && processingAction.action === action}
+                      onClick={() => onAction(order._id, action)}
+                      className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold capitalize text-gray-900 disabled:opacity-50"
+                    >
+                      {action} shop order
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+          ))}
+        </div>
+      </div>
+    </article>
+  );
+}
+
 export default function AdminOrderManager() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -180,6 +244,8 @@ export default function AdminOrderManager() {
     return type === "from" ? match[1]?.trim() || "-" : match[2]?.trim() || "-";
   };
 
+  const checkoutOrders = groupCheckoutOrders(orders);
+
   if (loading) return <p className="text-sm text-gray-500 mt-3">Loading orders...</p>;
 
   return (
@@ -197,7 +263,7 @@ export default function AdminOrderManager() {
         </div>
 
         <div className="rounded-xl bg-gray-100 px-3 py-2 text-xs font-medium text-gray-600">
-          {orders.length} orders
+          {checkoutOrders.length} orders
         </div>
       </div>
 
@@ -237,7 +303,17 @@ export default function AdminOrderManager() {
       </div>
     ) : (
       <div className="space-y-5">
-        {orders.map((order) => {
+        {checkoutOrders.map((group) => {
+          if (group.orders.length > 1) return (
+            <GroupedCheckout
+              key={group.id}
+              group={group}
+              processingAction={processingAction}
+              onAction={onAction}
+              onReceipt={setActiveReceipt}
+            />
+          );
+          const [order] = group.orders;
           const serviceTag = getServiceTag(order.serviceType);
 
           const isPending = order.orderStatus === "pending";

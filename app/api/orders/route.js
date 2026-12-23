@@ -6,6 +6,8 @@ import Delivery from "../../models/Delivery";
 import Shop from "../../models/Shop";
 import { customerOrderQuery } from "../../lib/delivery";
 
+import mongoose from "mongoose";
+import { attachCheckoutGroups, checkoutOrderPagePipeline } from "../../lib/checkoutOrderGroups";
 import Item from "../../models/Item";
 
 export async function GET(req) {
@@ -17,7 +19,24 @@ export async function GET(req) {
     const page = Math.max(1, Number.parseInt(params.get("page") || "1", 10) || 1);
     const limit = Math.min(50, Math.max(1, Number.parseInt(params.get("limit") || "20", 10) || 20));
     const ownerQuery = customerOrderQuery(auth.user.userId);
-    const [orders, total] = await Promise.all([Order.find(ownerQuery).select("_id orderId hotelReference serviceType orderStatus vendorStatus paymentStatus totalAmount createdAt items shopId bookingDetails customerName").sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(), Order.countDocuments(ownerQuery)]);
+    const fields = "_id orderId hotelReference serviceType orderStatus vendorStatus paymentStatus totalAmount createdAt items shopId bookingDetails customerName";
+    let orders;
+    let total;
+    if (params.get("groupByCheckout") === "1") {
+      // Mongoose does not cast aggregation match stages.
+      const aggregateOwner = { ...ownerQuery, customerId: new mongoose.Types.ObjectId(auth.user.userId) };
+      const [result] = await Order.aggregate(checkoutOrderPagePipeline(aggregateOwner, page, limit, true));
+      const groups = result?.groups ?? [];
+      total = result?.count[0]?.total ?? 0;
+      const ids = groups.flatMap((group) => group.orderIds);
+      const rows = await Order.find({ ...ownerQuery, _id: { $in: ids } }).select(fields).lean();
+      orders = attachCheckoutGroups(groups, rows);
+    } else {
+      [orders, total] = await Promise.all([
+        Order.find(ownerQuery).select(fields).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+        Order.countDocuments(ownerQuery),
+      ]);
+    }
     const deliveries = await Delivery.find({ orderId: { $in: orders.map((order) => order._id) } }).select("orderId status updatedAt deliveredAt events").lean();
     const deliveryMap = new Map(deliveries.map((delivery) => [String(delivery.orderId), delivery]));
     // Fetch only names for shops belonging to the already owner-scoped page.

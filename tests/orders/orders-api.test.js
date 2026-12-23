@@ -2,21 +2,27 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
+import mongoose from 'mongoose';
+import { aggregate } from 'mingo';
+import 'mingo/init/system';
+import { attachCheckoutGroups, checkoutOrderPagePipeline, groupCheckoutOrders } from '../../app/lib/checkoutOrderGroups.js';
 import { customerOrderQuery } from '../../app/lib/delivery.js';
 
 // Run the real route with deterministic database/auth dependencies.
 const source = readFileSync(new URL('../../app/api/orders/route.js', import.meta.url), 'utf8');
-function route({ authorized = true, rows = [], rooms = [], deliveries = [] } = {}) {
+function route({ authorized = true, rows = [], rooms = [], deliveries = [], userId = 'customer-a' } = {}) {
   const calls = {};
   const query = (value) => ({ select(fields) { calls.fields ??= []; calls.fields.push(fields); return this; }, sort() { return this; }, skip(value) { calls.skip = value; return this; }, limit(value) { calls.limit = value; return this; }, async lean() { return value; } });
   const modules = {
     next: null,
     'next/server': { NextResponse: { json: (body, options) => ({ body, status: options?.status || 200 }) } },
     '../../lib/mongodb': { default: async () => { calls.connected = true; } },
-    '../../lib/routeAuth': { requireAuth: (_req, roles) => { calls.roles = roles; return authorized ? { ok: true, user: { userId: 'customer-a' } } : { ok: false, response: { status: 401 } }; } },
+    '../../lib/routeAuth': { requireAuth: (_req, roles) => { calls.roles = roles; return authorized ? { ok: true, user: { userId } } : { ok: false, response: { status: 401 } }; } },
+    mongoose: { default: mongoose },
+    '../../lib/checkoutOrderGroups': { attachCheckoutGroups, checkoutOrderPagePipeline },
     '../../lib/delivery': { customerOrderQuery },
     '../../models/Item': { default: { find: (filter) => { calls.roomFilter = filter; return query(rooms); } } },
-    '../../models/Order': { default: { find: (filter) => { calls.owner = filter; return query(rows); }, countDocuments: async (filter) => { calls.countOwner = filter; return rows.length; } } },
+    '../../models/Order': { default: { find: (filter) => { calls.owner = filter; return query(filter._id ? rows.filter((row) => filter._id.$in.includes(row._id)) : rows); }, aggregate: async (pipeline) => aggregate(rows, pipeline), countDocuments: async (filter) => { calls.countOwner = filter; return rows.length; } } },
     '../../models/Delivery': { default: { find: (filter) => { calls.deliveries = filter; return query(deliveries); } } },
     '../../models/Shop': { default: { find: (filter) => { calls.shops = filter; return query([{ _id: 'shop-a', name: 'မြစ်ကြီးနားဆိုင်', phone: '099999999' }]); } } },
   };
@@ -82,4 +88,35 @@ test('completed orders use the recorded delivery time and support older delivery
   assert.deepEqual(response.body.data.map(({ delivery }) => delivery.deliveredAt), [
     deliveredAt, olderEvent.at, null, null,
   ]);
+});
+
+test('checkout groups stay together across pages and later checkouts stay separate', async () => {
+  const customerId = new mongoose.Types.ObjectId();
+  const shopA = 'a'.repeat(24);
+  const shopB = 'b'.repeat(24);
+  const makeOrder = (_id, checkout, shopId, time, totalAmount) => ({
+    _id, orderId: `ORD-${_id}`, customerId, shopId, serviceType: 'shopping',
+    idempotencyKey: `${checkout}:${shopId}`, createdAt: new Date(time), totalAmount,
+  });
+  const rows = [
+    makeOrder('morning-a', 'checkout-one', shopA, '2026-12-23T03:00:00Z', 16_000),
+    makeOrder('morning-b', 'checkout-one', shopB, '2026-12-23T03:00:01Z', 12_000),
+    makeOrder('later-a', 'checkout-two', shopA, '2026-12-23T05:00:00Z', 5_000),
+    { ...makeOrder('other-customer', 'checkout-one', shopA, '2026-12-23T03:00:02Z', 3_000), customerId: new mongoose.Types.ObjectId() },
+  ];
+
+  const { GET } = route({ rows, userId: String(customerId) });
+  const first = await GET({ url: 'http://test/api/orders?page=1&limit=1&groupByCheckout=1' });
+  const second = await GET({ url: 'http://test/api/orders?page=2&limit=1&groupByCheckout=1' });
+  assert.equal(first.status, 200);
+  assert.equal(first.body.pagination.total, 2);
+  assert.deepEqual(first.body.data.map((order) => order._id), ['later-a']);
+  const [checkout] = groupCheckoutOrders(second.body.data);
+  assert.deepEqual(checkout.orders.map((order) => order._id), ['morning-a', 'morning-b']);
+  assert.equal(checkout.orderNumber, 'ORD-morning-a');
+  assert.equal(checkout.totalAmount, 28_000);
+
+  const adminGroups = aggregate(rows, checkoutOrderPagePipeline({}, 1, 50, false));
+  assert.equal(adminGroups.length, 3);
+  assert.deepEqual(adminGroups.find((group) => group.orderNumber === 'ORD-morning-a').orderIds, ['morning-a', 'morning-b']);
 });
