@@ -18,7 +18,7 @@ export async function GET(req) {
     const limit = Math.min(50, Math.max(1, Number.parseInt(params.get("limit") || "20", 10) || 20));
     const ownerQuery = customerOrderQuery(auth.user.userId);
     const [orders, total] = await Promise.all([Order.find(ownerQuery).select("_id orderId hotelReference serviceType orderStatus vendorStatus paymentStatus totalAmount createdAt items shopId bookingDetails customerName").sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(), Order.countDocuments(ownerQuery)]);
-    const deliveries = await Delivery.find({ orderId: { $in: orders.map((order) => order._id) } }).select("orderId status updatedAt deliveredAt events").lean();
+    const deliveries = await Delivery.find({ orderId: { $in: orders.map((order) => order._id) } }).select("orderId status updatedAt events").lean();
     const deliveryMap = new Map(deliveries.map((delivery) => [String(delivery.orderId), delivery]));
     // Fetch only names for shops belonging to the already owner-scoped page.
     const shops = await Shop.find({ _id: { $in: orders.map((order) => order.shopId).filter(Boolean) } }).select("name phone").lean();
@@ -43,9 +43,7 @@ export async function GET(req) {
           ? {
               status: delivery.status,
               updatedAt: delivery.updatedAt,
-              deliveredAt: delivery.status === "delivered"
-                ? delivery.deliveredAt ?? delivery.events?.find((event) => event.status === "delivered")?.at ?? null
-                : null,
+              deliveredAt: delivery.events?.find((event) => event.status === "delivered")?.at || null,
             }
           : null,
       };
