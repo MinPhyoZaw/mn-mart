@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import connectDB from "../../../../lib/mongodb";
 import { requireAuth } from "../../../../lib/routeAuth";
+import { approveCheckoutOrders, approvedOrderPayment, pendingOrderPayment } from "../../../../lib/approveCheckoutOrders";
 import Order from "../../../../models/Order";
 import Vendor from "../../../../models/Vendor";
 import { sendPushToUser } from "../../../../lib/pushNotifications";
 
-async function sendAdminDecisionPushes(order, action) {
+async function sendAdminDecisionPushes(order, action, notifyCustomer = true) {
   const event = action === "approve" ? "confirmed" : "rejected";
   const common = {
     type: `order-${event}`,
@@ -41,7 +42,7 @@ async function sendAdminDecisionPushes(order, action) {
             }),
           ]
         : []),
-      ...(order.customerId
+      ...(notifyCustomer && order.customerId
         ? [
             sendPushToUser({
               userId: order.customerId,
@@ -71,21 +72,21 @@ export async function PATCH(req, { params }) {
       return NextResponse.json({ success: false, message: "Invalid order ID" }, { status: 400 });
     }
 
-    if (!["approve", "reject"].includes(action)) {
+    if (!["approve", "reject", "approve-checkout"].includes(action)) {
       return NextResponse.json({ success: false, message: "Invalid action" }, { status: 400 });
     }
 
     await connectDB();
 
+    if (action === "approve-checkout") {
+      const orders = await mongoose.connection.transaction((session) => approveCheckoutOrders(Order, id, session));
+      await Promise.all(orders.map((order, index) => sendAdminDecisionPushes(order, "approve", index === 0)));
+      return NextResponse.json({ success: true, approvedCount: orders.length });
+    }
+
     const update =
       action === "approve"
-        ? {
-            paymentStatus: "paid",
-            orderStatus: "confirmed",
-            settlementStatus: "unsettled",
-            customerNotificationRead: false,
-            vendorNotificationRead: false,
-          }
+        ? approvedOrderPayment
         : {
             paymentStatus: "rejected",
             orderStatus: "rejected",
@@ -96,12 +97,10 @@ export async function PATCH(req, { params }) {
     const order = await Order.findOneAndUpdate(
       {
         _id: id,
-        orderStatus: "pending",
-        paymentStatus: "pending",
-        settlementStatus: "unsettled",
+        ...pendingOrderPayment,
       },
       { $set: update },
-      { new: true }
+      { returnDocument: "after" }
     ).lean();
 
     if (!order) {
@@ -121,6 +120,9 @@ export async function PATCH(req, { params }) {
 
     return NextResponse.json({ success: true, data: order });
   } catch (error) {
+    if (error.status === 404 || error.status === 409) {
+      return NextResponse.json({ success: false, message: error.message }, { status: error.status });
+    }
     console.error("PATCH /api/admin/orders/[id] error:", error);
     return NextResponse.json({ success: false, message: "Server error" }, { status: 500 });
   }
