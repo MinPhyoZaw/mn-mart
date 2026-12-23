@@ -115,6 +115,13 @@ function OrderItems({ items }) {
 function GroupedCheckout({ group, processingAction, onAction, onReceipt }) {
   const first = group.orders[0];
   const receipts = [...new Set(group.orders.map((order) => order.receiptImage).filter(Boolean))];
+  const canApproveTogether = receipts.length === 1 && group.orders.every((order) =>
+    order.receiptImage === receipts[0] && order.paymentProvider === first.paymentProvider &&
+    ((order.orderStatus === "confirmed" && order.paymentStatus === "paid") ||
+    (order.orderStatus === "pending" && order.paymentStatus === "pending" && order.settlementStatus === "unsettled"))
+  );
+  const hasPending = group.orders.some((order) => order.orderStatus === "pending");
+  const approvingCheckout = processingAction?.id === first._id && processingAction.action === "approve-checkout";
   const placedAt = group.createdAt && new Date(group.createdAt).toLocaleString("en-GB", { timeZone: "Asia/Yangon" });
   return (
     <article className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
@@ -137,6 +144,17 @@ function GroupedCheckout({ group, processingAction, onAction, onReceipt }) {
             View payment receipt{receipts.length > 1 ? ` ${index + 1}` : ""}
           </button>
         ))}
+        {hasPending && canApproveTogether && (
+          <button
+            type="button"
+            disabled={Boolean(processingAction)}
+            aria-busy={approvingCheckout}
+            onClick={() => onAction(first._id, "approve-checkout")}
+            className="rounded-xl bg-gray-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-black disabled:opacity-50"
+          >
+            {approvingCheckout ? "Approving checkout…" : "Approve checkout"}
+          </button>
+        )}
         <div className="space-y-4">
           {group.orders.map((order) => (
             <section key={order._id} className="space-y-3 rounded-xl border border-gray-200 p-4">
@@ -153,7 +171,7 @@ function GroupedCheckout({ group, processingAction, onAction, onReceipt }) {
               </p>
               {order.orderStatus === "pending" && (
                 <div className="flex flex-wrap gap-2">
-                  {["reject", "approve"].map((action) => (
+                  {(canApproveTogether ? ["reject"] : ["reject", "approve"]).map((action) => (
                     <button
                       key={action}
                       type="button"
@@ -213,7 +231,9 @@ export default function AdminOrderManager() {
       if (!res.ok || !data.success) {
         throw new Error(data.message || "Unable to update order.");
       }
-      setMessage(`Order ${action === "approve" ? "approved" : "rejected"} successfully.`);
+      setMessage(action === "approve-checkout"
+        ? "Checkout payment approved."
+        : `Order ${action === "approve" ? "approved" : "rejected"} successfully.`);
       await loadOrders();
     } catch (error) {
       setMessage(error?.message || "Unable to update order.");

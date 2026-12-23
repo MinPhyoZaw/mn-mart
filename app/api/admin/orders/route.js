@@ -27,6 +27,9 @@ export async function GET(req) {
           "serviceType",
           "orderStatus",
           "vendorStatus",
+          "paymentStatus",
+          "settlementStatus",
+          "paymentProvider",
 
           "customerName",
           "customerPhone",
