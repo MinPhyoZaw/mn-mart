@@ -26,9 +26,8 @@ const runtimeCaching = [
 ];
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["pdfkit", "@hyzyla/pdfium"],
   outputFileTracingIncludes: {
-    "/api/orders/*/receipt": ["./app/lib/receipt-fonts/*.ttf", "./public/icons/icon-192.png", "./node_modules/@hyzyla/pdfium/dist/pdfium.wasm"],
+    "/api/orders/*/receipt": ["./public/icons/icon-192.png"],
   },
   images: {
     remotePatterns: [
