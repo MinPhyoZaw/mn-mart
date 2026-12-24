@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
 import mongoose from "mongoose";
+import sharp from "sharp";
+import * as receiptImage from "../../app/lib/orderReceiptImage.js";
 import * as checkoutGroups from "../../app/lib/checkoutOrderGroups.js";
 import * as receiptPdf from "../../app/lib/orderReceiptPdf.js";
 import * as receipt from "../../app/lib/orderReceipt.js";
@@ -41,6 +43,7 @@ function fixture({ role = "customer", userId = "owner", secondStatus = "confirme
     "../../../../lib/checkoutOrderGroups": checkoutGroups,
     "../../../../lib/orderReceipt": receipt,
     "../../../../lib/orderReceiptPdf": receiptPdf,
+    "../../../../lib/orderReceiptImage": receiptImage,
     "../../../../models/Shop": { default: { find: () => query([{ _id: shopA, name: "Shop A" }, { _id: shopB, name: "Shop B" }]) } },
     "../../../../models/Order": { default: {
       findOne: (filter) => query(rows.find((row) =>
@@ -58,7 +61,7 @@ test("a customer sees the approved checkout in one receipt with an exact combine
   const response = await fixture()(orderB);
   assert.equal(response.status, 200);
   const html = await response.text();
-  for (const text of ["Manaw Mart", "ORD-1", "Shop A", "Shop B", "28,000 MMK", "KBZPay", "?download=1", "Fried rice &lt;script&gt;"]) {
+  for (const text of ["Manaw Mart", "ORD-1", "Shop A", "Shop B", "28,000 MMK", "KBZPay", "?download=png", "Fried rice &lt;script&gt;"]) {
     assert.ok(html.includes(text), text);
   }
   assert.ok(html.indexOf("Payment method") < html.indexOf('class="paid"'));
@@ -83,4 +86,17 @@ test("receipts are unavailable to other customers, vendors, and partially approv
   assert.equal((await fixture({ userId: "someone-else" })(orderA)).status, 404);
   assert.equal((await fixture({ role: "vendor" })(orderA)).status, 403);
   assert.equal((await fixture({ secondStatus: "pending" })(orderA, "?download=1")).status, 409);
+});
+
+test("customer can save a gallery-compatible PNG while the admin viewer links to PDF", async () => {
+  const response = await fixture()(orderA, "?download=png");
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type"), "image/png");
+  assert.equal(response.headers.get("content-disposition"), 'attachment; filename="Manaw-Mart-ORD-1.png"');
+  const metadata = await sharp(Buffer.from(await response.arrayBuffer())).metadata();
+  assert.equal(metadata.format, "png");
+  assert.ok(metadata.width > 700 && metadata.height > 1000);
+  const adminView = await fixture({ role: "admin" })(orderA);
+  assert.match(await adminView.text(), /\?download=1/);
+  assert.equal((await fixture({ userId: "someone-else" })(orderA, "?download=png")).status, 404);
 });

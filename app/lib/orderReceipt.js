@@ -23,7 +23,7 @@ export const receiptPlacedAt = (timestamp) => timestamp
   ? new Date(timestamp).toLocaleString("en-GB", { timeZone: "Asia/Yangon" })
   : "";
 
-export function renderOrderReceipt({ orders, logo, downloadUrl, backUrl }) {
+export function renderOrderReceipt({ orders, logo, downloadUrl, saveAsImage, backUrl }) {
   const first = orders[0];
   const orderNumber = first.orderId || first._id;
   const placedAt = receiptPlacedAt(first.createdAt);
@@ -35,10 +35,11 @@ export function renderOrderReceipt({ orders, logo, downloadUrl, backUrl }) {
         <li><span>${escapeHtml(item.name)} × ${escapeHtml(item.quantity)}</span>
         <span>${receiptMoney(item.lineTotal ?? Number(item.quantity) * Number(item.price))}</span></li>`).join("")}</ul>
     </section>`).join("");
+  const downloadLabel = saveAsImage ? "Save receipt image" : "Download receipt PDF";
   const header = downloadUrl ? `
     <header><a href="${escapeHtml(backUrl)}" aria-label="Back to orders">←</a>
       <h1>Receipt</h1>
-      <a class="download" href="${escapeHtml(downloadUrl)}" aria-label="Download receipt" title="Download receipt">
+      <a class="download" href="${escapeHtml(downloadUrl)}" aria-label="${downloadLabel}" title="${downloadLabel}">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
       </a>
     </header>` : "";
