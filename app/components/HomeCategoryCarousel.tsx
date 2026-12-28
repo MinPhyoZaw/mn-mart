@@ -2,22 +2,21 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SHOPPING_PRODUCT_CATEGORIES } from "../lib/shoppingCategories";
 
 const BANNER_DETAILS = {
-  fashion: { color: "#f3c8b8", headline: "Discover new styles" },
-  "beauty-personal-care": { color: "#e9d4e9", headline: "Refresh your beauty routine" },
-  electronics: { color: "#c7ddef", headline: "Discover everyday tech" },
-  "home-appliances": { color: "#b7edf0", headline: "Upgrade your home" },
-  "fresh-food": { color: "#cfe4bf", headline: "Pick something fresh" },
-  groceries: { color: "#ffe3bc", headline: "Stock up on essentials" },
-  "snacks-beverages": { color: "#ffd6c2", headline: "Find your next favorite snack" },
-  "baby-kids": { color: "#d1ebf5", headline: "Little essentials for big days" },
-  "books-stationery": { color: "#ffe4b6", headline: "Make room for new ideas" },
-  "health-pharmacy": { color: "#c9eddb", headline: "Find everyday care essentials" },
-  "gifts-party-supplies": { color: "#f9c6d1", headline: "Make their day special" },
+  fashion: { color: "#f3c8b8", accent: "#7b3829", headline: "Discover new styles" },
+  "beauty-personal-care": { color: "#e9d4e9", accent: "#643863", headline: "Refresh your beauty routine" },
+  electronics: { color: "#c7ddef", accent: "#234d75", headline: "Discover everyday tech" },
+  "home-appliances": { color: "#b7edf0", accent: "#12565f", headline: "Upgrade your home" },
+  "fresh-food": { color: "#cfe4bf", accent: "#286044", headline: "Discover Fresh Food" },
+  groceries: { color: "#ffe3bc", accent: "#764513", headline: "Stock up on essentials" },
+  "snacks-beverages": { color: "#ffd6c2", accent: "#853d27", headline: "Find your next favorite snack" },
+  "baby-kids": { color: "#d1ebf5", accent: "#235874", headline: "Little essentials for big days" },
+  "books-stationery": { color: "#ffe4b6", accent: "#775014", headline: "Make room for new ideas" },
+  "health-pharmacy": { color: "#c9eddb", accent: "#20634f", headline: "Find everyday care essentials" },
+  "gifts-party-supplies": { color: "#f9c6d1", accent: "#823550", headline: "Make their day special" },
 };
 
 const slides = Object.entries(BANNER_DETAILS).flatMap(([value, details]) => {
@@ -62,7 +61,7 @@ export default function HomeCategoryCarousel() {
       ref={sectionRef}
       aria-label="Shop by category"
       aria-roledescription="carousel"
-      className="mx-auto max-w-5xl py-3 sm:w-[94%] md:w-[90%]"
+      className="relative mx-auto max-w-3xl py-3 sm:w-[94%] md:w-[90%]"
     >
       <div
         ref={trackRef}
@@ -83,38 +82,37 @@ export default function HomeCategoryCarousel() {
             key={slide.value}
             href={`/shopping?category=${encodeURIComponent(slide.value)}`}
             prefetch={false}
-            aria-label={`${slide.headline} — Shop ${slide.label}`}
-            className="relative isolate flex aspect-[3/2] w-full shrink-0 snap-start items-center overflow-hidden focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-emerald-700 sm:aspect-[5/2]"
+            aria-label={`${slide.headline} — View More in ${slide.label}`}
+            className="relative isolate aspect-[4/3] min-h-[230px] w-full shrink-0 snap-start overflow-hidden text-center focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-emerald-700 sm:aspect-[16/9]"
             style={{ backgroundColor: slide.color }}
           >
-            <div className="absolute inset-0 sm:left-[24%]">
+            <div className="absolute inset-0 [clip-path:ellipse(112%_83%_at_63%_109%)]">
               <Image
                 src={`/images/category-banners/${slide.value}.webp`}
                 alt=""
                 fill
                 priority={position === 0}
-                sizes="(max-width: 639px) 90vw, (max-width: 1200px) 65vw, 780px"
+                sizes="(max-width: 639px) 90vw, (max-width: 900px) 80vw, 768px"
                 className="object-cover object-right"
               />
             </div>
-            <div
-              aria-hidden="true"
-              className="absolute inset-0"
-              style={{ backgroundImage: `linear-gradient(to right, ${slide.color} 10%, ${slide.color}e8 27%, transparent 68%)` }}
-            />
-            <div className="relative z-10 w-[53%] min-w-0 px-4 sm:px-9 lg:px-12">
-              <h2 className="break-words text-xl font-bold leading-tight text-gray-950 min-[390px]:text-2xl sm:text-3xl lg:text-5xl">
-                {slide.headline}
-              </h2>
-              <span className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-2xl bg-emerald-800 px-3 py-2 text-xs font-semibold text-white sm:mt-5 sm:px-5 sm:text-sm">
-                Shop {slide.label} <ArrowRight size={15} className="shrink-0" aria-hidden="true" />
-              </span>
-            </div>
+            <h2
+              className="absolute inset-x-3 top-[6%] text-balance text-xl font-extrabold leading-tight min-[390px]:text-2xl sm:inset-x-8 sm:top-[7%] sm:text-3xl lg:text-4xl"
+              style={{ color: slide.accent }}
+            >
+              {slide.headline}
+            </h2>
+            <span
+              className="absolute inset-x-0 bottom-10 mx-auto inline-flex min-h-10 w-fit items-center justify-center rounded-full px-9 text-sm font-bold text-white shadow-md sm:bottom-12 sm:min-h-11 sm:px-14 sm:text-base"
+              style={{ backgroundColor: slide.accent }}
+            >
+              View More
+            </span>
           </Link>
         ))}
       </div>
 
-      <div className="mt-1 flex items-center justify-center" aria-label="Choose a category banner">
+      <div className="pointer-events-none absolute inset-x-2 bottom-3 flex items-center justify-center" aria-label="Choose a category banner">
         {slides.map(({ value, label }, position) => (
           <button
             key={value}
@@ -122,9 +120,9 @@ export default function HomeCategoryCarousel() {
             aria-label={`Show ${label} banner`}
             aria-current={position === index ? "true" : undefined}
             onClick={() => goTo(position)}
-            className="group grid h-11 w-full max-w-10 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-emerald-700"
+            className="group pointer-events-auto grid h-9 w-full max-w-7 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-white sm:h-11 sm:max-w-9"
           >
-            <span aria-hidden="true" className={`h-2 rounded-full transition-all motion-reduce:transition-none ${position === index ? "w-5 bg-emerald-700" : "w-2 bg-gray-300 group-hover:bg-emerald-500"}`} />
+            <span aria-hidden="true" className={`h-2 rounded-full transition-all motion-reduce:transition-none ${position === index ? "w-4 bg-white shadow-[0_0_0_1px_#0005]" : "w-2 bg-white/65 shadow-[0_0_0_1px_#0005] group-hover:bg-white"}`} />
           </button>
         ))}
       </div>
