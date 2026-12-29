@@ -48,7 +48,9 @@ export default function SplashScreen() {
         Skip
       </button>
 
-      {/* Main Content */}
+      <span className="sr-only md:hidden">Manaw Mart</span>
+
+      {/* Desktop splash content */}
       <div className="splash-screen__content relative flex h-full items-center justify-center px-6">
         <div className="flex flex-col items-center">
           <Image
