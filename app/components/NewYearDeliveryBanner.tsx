@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import NewYearDeliveryPopup from "./NewYearDeliveryPopup";
 
 const previewStarts = Date.parse("2026-12-30T00:00:00+06:30");
 const promotionEnds = Date.parse("2027-01-02T00:00:00+06:30");
@@ -35,6 +36,7 @@ export default function NewYearDeliveryBanner() {
           className="h-auto w-full"
         />
       </Link>
+      <NewYearDeliveryPopup artwork={artwork} offer={offer} />
     </section>
   );
 }

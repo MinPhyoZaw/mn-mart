@@ -23,6 +23,10 @@ export default function SplashScreen() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!visible) window.dispatchEvent(new Event("mn-mart:splash-dismissed"));
+  }, [visible]);
+
   const handleSkip = () => {
     document.body.style.overflow = "";
     setVisible(false);
