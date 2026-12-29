@@ -90,6 +90,15 @@ async function deviceRequest(method, token, body) {
   return { ok: true, result };
 }
 
+export async function getPushTokenForCurrentDevice() {
+  const support = await getPushSupportStatus();
+  if (!support.supported || Notification.permission !== "granted") return null;
+  const registration = await navigator.serviceWorker.getRegistration();
+  if (!registration?.active) return null;
+  const { token } = await getCurrentToken();
+  return token || null;
+}
+
 // This check never requests browser permission or registers the token. It only
 // compares this browser's current token with this user's saved devices.
 export async function getPushRegistrationStatus() {

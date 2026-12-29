@@ -60,6 +60,10 @@ export async function sendPushToUser({
     return { ...emptyResult(), error: "database-query-failed" };
   }
 
+  return sendPushToDevices(devices, { title, body, url, type, eventId, orderId });
+}
+
+export async function sendPushToDevices(devices, notification) {
   const tokens = devices.map(({ token }) => token).filter(Boolean);
   if (tokens.length === 0) return emptyResult();
 
@@ -77,7 +81,7 @@ export async function sendPushToUser({
     try {
       const response = await messaging.sendEachForMulticast({
         tokens: tokenBatch,
-        data: createDataPayload({ title, body, url, type, eventId, orderId }),
+        data: createDataPayload(notification),
       });
       result.sent += response.successCount;
       result.failed += response.failureCount;
