@@ -6,6 +6,7 @@ import ProductColumn from './components/ProductColumn';
 
 import ShoppingCategoryShowcase from './components/ShoppingCategoryShowcase';
 import HomeCategoryCarousel from "./components/HomeCategoryCarousel";
+import NewYearDeliveryBanner from "./components/NewYearDeliveryBanner";
 import LocalStoresSection from "./components/shops/LocalStoresSection";
 import IOSInstallGuide from "./components/IOSInstallGuide";
 
@@ -13,6 +14,7 @@ export default function HomePage() {
   return (
     <div className='w-[90%] mx-auto'>
       <HomeCategoryCarousel />
+      <NewYearDeliveryBanner />
       <LocalStoresSection />
       <ShoppingCategoryShowcase />
        {/* <ProductColumn tagName="NewArrival" title="New Arrival" /> */}
