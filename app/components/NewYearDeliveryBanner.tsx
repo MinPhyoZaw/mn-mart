@@ -4,7 +4,7 @@ import Link from "next/link";
 const previewStarts = Date.parse("2026-12-30T00:00:00+06:30");
 const promotionEnds = Date.parse("2027-01-02T00:00:00+06:30");
 const artwork = "/images/new-year-delivery-banner.webp";
-const offer = 'December 31 ရက်နဲ့ January 1 ရက်နေ့မှာ Manaw Mart ကနေ တစ်ကြိမ်တည်း ကျပ် 30000 ကျော်ဖိုး၀ယ်ယူတဲ့ customer တိုင်းအတွက် ပိုဆောင်ခ "အခမဲ့" ။';
+const offer = 'December 31 ရက်နဲ့ January 1 ရက်နေ့မှာ Manaw Mart ကနေ တစ်ကြိမ်တည်း ကျပ် 30000 ကျော်ဖိုး၀ယ်ယူတဲ့ customer တိုင်းအတွက် ပို့ဆောင်ခ "အခမဲ့" ။';
 
 export default function NewYearDeliveryBanner() {
   // The server evaluates the campaign window when the homepage is generated.
