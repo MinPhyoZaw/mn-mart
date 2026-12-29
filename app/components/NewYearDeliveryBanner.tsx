@@ -13,28 +13,27 @@ export default function NewYearDeliveryBanner() {
   return (
     <section
       aria-labelledby="new-year-delivery-title"
-      className="relative isolate mx-auto my-3 max-w-5xl overflow-hidden rounded-3xl bg-[#092b23] text-white sm:w-[94%] md:w-[90%]"
+      className="mx-auto my-3 grid max-w-5xl overflow-hidden rounded-3xl border border-red-100 bg-[#fff8f4] text-neutral-950 sm:w-[94%] sm:grid-cols-[3fr_2fr] md:w-[90%]"
     >
-      <div className="absolute inset-0 -z-10">
+      <div className="relative aspect-[3/2] bg-red-800 sm:order-2 sm:aspect-auto sm:min-h-[360px]">
         <Image
           src="/images/new-year-delivery-banner.webp"
           alt=""
           fill
-          sizes="(min-width: 1200px) 1024px, 90vw"
-          className="object-cover object-right"
+          sizes="(min-width: 1200px) 410px, (min-width: 640px) 38vw, 90vw"
+          className="object-cover object-[center_22%] sm:object-center"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#092b23] via-[#092b23]/95 to-[#092b23]/55 sm:via-[#092b23]/90 sm:to-transparent" />
       </div>
-      <div className="px-5 py-7 sm:max-w-[65%] sm:px-8 sm:py-9">
-        <h2 id="new-year-delivery-title" className="text-balance text-2xl font-extrabold tracking-tight text-amber-100 sm:text-4xl">
-          NewYear Promotion Delivery Free
+      <div className="self-center px-5 py-6 sm:px-8 sm:py-9 lg:px-10">
+        <h2 id="new-year-delivery-title" className="text-[clamp(1.8rem,5vw,3.65rem)] font-black leading-[0.98] tracking-tight">
+          NewYear Promotion <span className="block text-red-700">Delivery Free</span>
         </h2>
-        <p lang="my" className="mt-3 text-sm leading-[1.95] text-white sm:text-base">
+        <p lang="my" className="mt-4 max-w-prose text-sm leading-[1.95] text-neutral-800 sm:text-base">
           December 31 ရက်နဲ့ January 1 ရက်နေ့မှာ Manaw Mart ကနေ တစ်ကြိမ်တည်း ကျပ် 30000 ကျော်ဖိုး၀ယ်ယူတဲ့ customer တိုင်းအတွက် ပိုဆောင်ခ &quot;အခမဲ့&quot; ။
         </p>
         <Link
           href="/shopping"
-          className="mt-4 inline-flex min-h-11 items-center rounded-full bg-amber-100 px-5 text-sm font-semibold text-emerald-950 hover:bg-amber-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+          className="mt-4 inline-flex min-h-11 items-center rounded-full bg-red-700 px-5 text-sm font-semibold text-white hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-red-700"
         >
           Shop now
         </Link>
