@@ -13,8 +13,10 @@ import IOSInstallGuide from "./components/IOSInstallGuide";
 export default function HomePage() {
   return (
     <div className='w-[90%] mx-auto'>
-      <HomeCategoryCarousel />
-      <NewYearDeliveryBanner />
+      <div className="homepage-feature-row">
+        <HomeCategoryCarousel />
+        <NewYearDeliveryBanner />
+      </div>
       <LocalStoresSection />
       <ShoppingCategoryShowcase />
        {/* <ProductColumn tagName="NewArrival" title="New Arrival" /> */}
