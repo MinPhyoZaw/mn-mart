@@ -19,57 +19,22 @@ export default function NewYearDeliveryBanner() {
     >
       <h2 id="new-year-delivery-title" className="sr-only">NewYear Promotion Delivery Free</h2>
 
-      <div className="hidden md:block">
-        <p id="new-year-delivery-offer" lang="my" className="sr-only">{offer}</p>
-        <Link
-          href="/shopping"
-          aria-label="Shop now"
-          aria-describedby="new-year-delivery-title new-year-delivery-offer"
-          className="block focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-emerald-800"
-        >
-          <Image
-            src={artwork}
-            alt=""
-            width={1650}
-            height={751}
-            sizes="(min-width: 1265px) 1024px, 81vw"
-            className="h-auto w-full"
-          />
-        </Link>
-      </div>
-
-      <div className="md:hidden">
-        <div className="relative aspect-[11/10]">
-          <Image
-            src={artwork}
-            alt=""
-            fill
-            sizes="90vw"
-            className="object-cover object-right"
-          />
-        </div>
-        <div className="px-5 pb-6 pt-4">
-          <div className="mb-3 flex items-center gap-1.5 font-bold text-emerald-950">
-            <Image src="/images/sp-image.png" alt="" width={42} height={34} className="object-contain" />
-            Manaw Mart
-          </div>
-          <p aria-hidden="true" className="font-serif text-2xl font-bold leading-tight text-red-800">
-            NewYear Promotion
-            <span className="block text-4xl font-bold italic text-emerald-950">Delivery Free</span>
-          </p>
-          <p lang="my" className="mt-3 text-sm leading-[1.95]">{offer}</p>
-          <div className="mt-4 flex w-fit flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-amber-500 bg-amber-50 px-3 py-2 text-xs font-bold text-emerald-950">
-            <span>DEC 31 – JAN 1</span>
-            <span>ORDERS OVER 30,000 MMK</span>
-          </div>
-          <Link
-            href="/shopping"
-            className="mt-4 inline-flex min-h-11 items-center rounded-full bg-emerald-900 px-5 text-sm font-semibold text-white hover:bg-emerald-950 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-900"
-          >
-            Shop now
-          </Link>
-        </div>
-      </div>
+      <p id="new-year-delivery-offer" lang="my" className="sr-only">{offer}</p>
+      <Link
+        href="/shopping"
+        aria-label="Shop now"
+        aria-describedby="new-year-delivery-title new-year-delivery-offer"
+        className="block focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-emerald-800"
+      >
+        <Image
+          src={artwork}
+          alt=""
+          width={1650}
+          height={751}
+          sizes="(min-width: 1423px) 632px, (min-width: 1024px) 45vw, (min-width: 768px) 81vw, (min-width: 640px) 85vw, 90vw"
+          className="h-auto w-full"
+        />
+      </Link>
     </section>
   );
 }
