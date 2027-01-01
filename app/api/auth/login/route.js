@@ -39,7 +39,7 @@ export async function POST(req) {
     const response = NextResponse.json({
       success: true,
       message: "Logged in",
-      user: { id: user._id, name: user.name, email: user.email, role: user.role, emailVerifiedAt: user.emailVerifiedAt },
+      user: { id: user._id, name: user.name, email: user.email, role: user.role, emailVerifiedAt: user.emailVerifiedAt, emailVerificationRequired: user.emailVerificationRequired },
     });
 
     response.cookies.set({

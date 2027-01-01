@@ -401,7 +401,7 @@ trailer
                 <>
                   {user.emailVerifiedAt
                     ? <p className="rounded-xl bg-green-50 px-4 py-3 font-semibold text-green-800">Email verified</p>
-                    : <Link href="/verify-email" onClick={() => setIsAccountOpen(false)} className="block rounded-xl bg-amber-50 px-4 py-3 font-semibold text-amber-900">Verify email</Link>}
+                    : user.emailVerificationRequired === true && <Link href="/verify-email" onClick={() => setIsAccountOpen(false)} className="block rounded-xl bg-amber-50 px-4 py-3 font-semibold text-amber-900">Verify email</Link>}
                   <Link href="/orders" onClick={() => setIsAccountOpen(false)} className="block rounded-xl bg-green-50 px-4 py-3 font-semibold text-green-800">My Orders</Link>
                 </>
               )}

@@ -16,6 +16,7 @@ export async function sendEmailVerification(user) {
       _id: user._id,
       role: "customer",
       email: user.email,
+      emailVerificationRequired: true,
       emailVerifiedAt: null,
       $or: [{ emailVerificationSentAt: null }, { emailVerificationSentAt: { $lte: new Date(now - 60_000) } }],
     },

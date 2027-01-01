@@ -38,6 +38,7 @@ export async function POST(req) {
       password: hashedPassword,
       phone: phone || "",
       role: "customer",
+      emailVerificationRequired: true,
     });
 
     const userObj = user.toObject ? user.toObject() : user;

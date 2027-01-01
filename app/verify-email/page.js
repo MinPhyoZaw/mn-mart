@@ -16,6 +16,8 @@ export default function VerifyEmailPage() {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [verified, setVerified] = useState(false);
+  const needsVerification = user?.role === "customer" && user.emailVerificationRequired === true && !user.emailVerifiedAt;
+  const existingAccount = user?.role === "customer" && user.emailVerificationRequired !== true;
 
   async function submit(action) {
     setBusy(true);
@@ -43,15 +45,15 @@ export default function VerifyEmailPage() {
     <section className="mx-auto my-10 max-w-md space-y-4 rounded-2xl border border-emerald-100 bg-white p-6 shadow-sm">
       <h1 className="text-2xl font-bold text-emerald-950">Verify your email</h1>
       <p>Use the link sent to your inbox to confirm your email address.</p>
-      {!verified && (token || (user?.role === "customer" && !user.emailVerifiedAt)) && (
+      {!verified && (token || needsVerification) && (
         <div className="flex flex-wrap gap-3">
           {token && <button disabled={busy} onClick={() => submit("verify")} className="rounded-lg bg-emerald-800 px-4 py-2 font-bold text-white disabled:opacity-50">Verify email</button>}
-          {user?.role === "customer" && !user.emailVerifiedAt && (
+          {needsVerification && (
             <button disabled={busy} onClick={() => submit("resend")} className="rounded-lg border border-emerald-200 px-4 py-2 font-semibold text-emerald-900 disabled:opacity-50">Resend verification email</button>
           )}
         </div>
       )}
-      <p role="status">{busy ? "Working…" : status || ((verified || user?.emailVerifiedAt) ? "Your email is verified." : "")}</p>
+      <p role="status">{busy ? "Working…" : status || ((verified || user?.emailVerifiedAt) ? "Your email is verified." : existingAccount ? "Your existing account does not need email verification." : "")}</p>
       <Link href={user ? "/" : "/login"} className="font-semibold text-emerald-800 underline">{user ? "Back to Manaw Mart" : "Go to sign in"}</Link>
     </section>
   );

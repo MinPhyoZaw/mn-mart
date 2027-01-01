@@ -17,9 +17,10 @@ export async function POST(req) {
       const auth = requireAuth(req, ["customer"]);
       if (!auth.ok) return auth.response;
       await connectDB();
-      const user = await User.findOne({ _id: auth.user.userId, role: "customer" }).select("email emailVerifiedAt").lean();
+      const user = await User.findOne({ _id: auth.user.userId, role: "customer" }).select("email emailVerifiedAt emailVerificationRequired").lean();
       if (!user) return json("Please sign in again.", 401);
       if (user.emailVerifiedAt) return json("Your email is already verified.");
+      if (user.emailVerificationRequired !== true) return json("Your existing account does not need email verification.");
       const result = await sendEmailVerification(user);
       if (result === "limited") return json("Please wait a minute before requesting another email.", 429);
       if (result !== "sent") return json("We couldn’t send the email. Please try again shortly.", 503);
@@ -38,6 +39,7 @@ export async function POST(req) {
         emailVerificationExpires: { $gt: now },
         $expr: { $eq: ["$email", "$emailVerificationAddress"] },
         role: "customer",
+        emailVerificationRequired: true,
         emailVerifiedAt: null,
       },
       {

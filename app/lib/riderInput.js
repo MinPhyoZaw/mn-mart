@@ -14,7 +14,7 @@ export function validateRiderRegistration(input) {
 
 export function buildRiderAccountDocuments({ name, email, phone, passwordHash, userId }) {
   return {
-    user: { name, email, phone, password: passwordHash, role: "customer" },
+    user: { name, email, phone, password: passwordHash, role: "customer", emailVerificationRequired: true },
     rider: { userId, name, phone, status: "pending", appliedAt: new Date() },
   };
 }
