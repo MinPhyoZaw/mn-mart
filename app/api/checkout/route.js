@@ -13,6 +13,8 @@ import { getWholesalePrice, normalizeWholesaleTiers } from "../../lib/pricing";
 import { WARDS } from "../../lib/wards";
 import { checkoutDropoffFields, validateCustomerCoordinates, validateDeliveryInstructions } from "../../lib/delivery";
 
+import { checkWelcomeDiscount, saveWelcomeDiscountOrders, WELCOME_DISCOUNT, welcomeError } from "../../lib/welcomeDiscount";
+
 const DEFAULT_COMMISSION_RATE = 1.5;
 
 const makeOrderId = () => `ORD-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
@@ -61,7 +63,7 @@ export async function POST(req) {
     if (!auth.ok) return auth.response;
 
     const body = await req.json();
-    const { cartItems, customerName, customerPhone, customerAddress, ward, paymentProvider, receiptImage, checkoutKey } = body;
+    const { cartItems, customerName, customerPhone, customerAddress, ward, paymentProvider, receiptImage, checkoutKey, welcomeCode, welcomeTotal } = body;
     const coordinateResult = validateCustomerCoordinates(body.customerCoordinates);
     const instructionsResult = validateDeliveryInstructions(body.deliveryInstructions);
     if (!coordinateResult.valid) return NextResponse.json({ success: false, message: "Delivery coordinates must include valid numeric latitude and longitude only." }, { status: 400 });
@@ -186,58 +188,109 @@ export async function POST(req) {
     const ordersNeedingPush = [];
     const shoppingCommissionRate = await getShoppingCommissionRate();
 
-    for (const { shop, vendor, items: normalizedItems } of ordersByShop.values()) {
+    const subtotal = [...ordersByShop.values()].flatMap(({ items }) => items)
+      .reduce((sum, item) => sum + item.lineTotal, 0);
 
-      const totalAmount = normalizedItems.reduce((sum, item) => sum + item.lineTotal, 0);
-      const commissionRate = shop.category === "shopping" ? shoppingCommissionRate : DEFAULT_COMMISSION_RATE;
-      const commissionAmount = Number(((totalAmount * commissionRate) / 100).toFixed(2));
-      const vendorEarning = Number((totalAmount - commissionAmount).toFixed(2));
-      const idempotencyKey = `${checkoutKey}:${shop._id}`;
+    const checkoutSignature = JSON.stringify({
+      items: cartItems.map(({ _id, quantity }) => [String(_id), Number(quantity)]).sort(),
+      paymentProvider, receiptImage, welcomeTotal,
+    });
 
-      let order;
-      let wasCreated = false;
-      try {
-        order = await Order.create({
-          orderId: makeOrderId(),
-          idempotencyKey,
-          vendorId: vendor._id,
-          shopId: shop._id,
-          customerId: auth.user.userId,
-          customerName,
-          customerPhone,
-          customerAddress,
-          ...dropoffFields,
-          ward: selectedWard,
-          serviceType: shop.category,
-          items: normalizedItems,
-          receiptImage,
-          paymentProvider,
-          totalAmount,
-          commissionRate,
-          commissionAmount,
-          vendorEarning,
+    async function persistCheckout(session) {
+      createdOrders.length = 0;
+      ordersNeedingPush.length = 0;
+      const orderIds = [];
+      let remainingDiscount = 0;
+      let claimId;
+
+      if (session) {
+        claimId = await checkWelcomeDiscount({ userId: auth.user.userId, code: welcomeCode, subtotal, checkoutKey, checkoutSignature, session });
+        if (welcomeTotal !== subtotal - WELCOME_DISCOUNT) {
+          throw welcomeError("Your checkout total changed. Go back to your cart and apply the code again before paying.");
+        }
+        remainingDiscount = WELCOME_DISCOUNT;
+      }
+
+      for (const { shop, vendor, items: normalizedItems } of ordersByShop.values()) {
+
+        const productSubtotal = normalizedItems.reduce((sum, item) => sum + item.lineTotal, 0);
+        const welcomeDiscount = Math.min(productSubtotal, remainingDiscount);
+        remainingDiscount -= welcomeDiscount;
+        const totalAmount = productSubtotal - welcomeDiscount;
+        const commissionRate = shop.category === "shopping" ? shoppingCommissionRate : DEFAULT_COMMISSION_RATE;
+        const commissionAmount = Number(((productSubtotal * commissionRate) / 100).toFixed(2));
+        const vendorEarning = Number((productSubtotal - commissionAmount).toFixed(2));
+        const idempotencyKey = `${checkoutKey}:${shop._id}`;
+
+        let order;
+        let wasCreated = false;
+        if (session) order = await Order.findOne({ idempotencyKey, customerId: auth.user.userId }).session(session).lean();
+        try {
+          if (!order) {
+            const orderData = {
+              orderId: makeOrderId(),
+              idempotencyKey,
+              vendorId: vendor._id,
+              shopId: shop._id,
+              customerId: auth.user.userId,
+              customerName,
+              customerPhone,
+              customerAddress,
+              ...dropoffFields,
+              ward: selectedWard,
+              serviceType: shop.category,
+              items: normalizedItems,
+              receiptImage,
+              paymentProvider,
+              totalAmount,
+              ...(welcomeDiscount > 0 && { welcomeDiscount }),
+              commissionRate,
+              commissionAmount,
+              vendorEarning,
+            };
+            order = session
+              ? (await Order.create([orderData], { session }))[0]
+              : await Order.create(orderData);
+            wasCreated = true;
+          }
+        } catch (error) {
+          if (session || !isIdempotencyDuplicate(error)) throw error;
+          order = await Order.findOne({
+            idempotencyKey,
+            customerId: auth.user.userId,
+          }).lean();
+          if (!order) throw error;
+        }
+
+        orderIds.push(order._id);
+        createdOrders.push({
+          orderId: order.orderId,
+          shopName: shop.name,
+          vendorName: vendor.vendorName,
+          totalAmount: order.totalAmount,
+          commissionAmount: order.commissionAmount,
         });
-        wasCreated = true;
+
+        if (wasCreated) {
+          ordersNeedingPush.push({ order, vendorUserId: vendor.userId });
+        }
+      }
+
+      if (claimId) await saveWelcomeDiscountOrders(claimId, orderIds, session);
+    }
+
+    if (welcomeCode != null) {
+      const session = await mongoose.startSession();
+      try {
+        await session.withTransaction(() => persistCheckout(session));
       } catch (error) {
-        if (!isIdempotencyDuplicate(error)) throw error;
-        order = await Order.findOne({
-          idempotencyKey,
-          customerId: auth.user.userId,
-        }).lean();
-        if (!order) throw error;
+        if (error?.code === 11000) throw welcomeError("This welcome offer is already in use. Review your cart and orders.");
+        throw error;
+      } finally {
+        await session.endSession();
       }
-
-      createdOrders.push({
-        orderId: order.orderId,
-        shopName: shop.name,
-        vendorName: vendor.vendorName,
-        totalAmount: order.totalAmount,
-        commissionAmount: order.commissionAmount,
-      });
-
-      if (wasCreated) {
-        ordersNeedingPush.push({ order, vendorUserId: vendor.userId });
-      }
+    } else {
+      await persistCheckout();
     }
 
     if (ordersNeedingPush.length > 0) {
@@ -264,6 +317,9 @@ export async function POST(req) {
       { status: 201 }
     );
   } catch (error) {
+    if (error.welcomeStatus) {
+      return NextResponse.json({ success: false, message: error.message }, { status: error.welcomeStatus });
+    }
     console.error("POST /api/checkout error:", error);
     return NextResponse.json({ success: false, message: "Server error" }, { status: 500 });
   }

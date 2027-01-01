@@ -18,7 +18,9 @@ const FREE_DELIVERY_END = Date.parse("2027-01-02T00:00:00+06:30");
 export default function CheckoutPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const { cartItems, totalPrice, clearCart } = useCart();
+  const { cartItems, totalPrice, clearCart, welcomeOffer } = useCart();
+
+  const payableTotal = welcomeOffer?.total ?? totalPrice;
 
   const [freeDeliveryActive, setFreeDeliveryActive] = useState(false);
   const qualifiesForFreeDelivery = freeDeliveryActive && totalPrice > FREE_DELIVERY_THRESHOLD;
@@ -149,6 +151,7 @@ export default function CheckoutPage() {
           paymentProvider,
           receiptImage,
           checkoutKey,
+          ...(welcomeOffer && { welcomeCode: welcomeOffer.code, welcomeTotal: welcomeOffer.total }),
         }),
       });
       const data = await res.json();
@@ -355,7 +358,7 @@ export default function CheckoutPage() {
                   </div>
                 </div>
 
-                <PaymentQrCard amount={totalPrice} kbzPayNumber="09441457160" />
+                <PaymentQrCard amount={payableTotal} kbzPayNumber="09441457160" />
               </div>
 
               {/* Receipt upload */}
@@ -457,7 +460,7 @@ export default function CheckoutPage() {
                   ? "Submitting Order..."
                   : uploadingReceipt
                   ? "Uploading Receipt..."
-                  : `Confirm Order • ${totalPrice.toLocaleString()} MMK`}
+                  : `Confirm Order • ${payableTotal.toLocaleString()} MMK`}
               </button>
             </div>
           </form>
@@ -566,6 +569,13 @@ export default function CheckoutPage() {
               </div>
             )}
 
+            {welcomeOffer && (
+              <div className="mt-5 flex justify-between gap-3 rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-900">
+                <span>Welcome discount</span>
+                <span>−{welcomeOffer.discount.toLocaleString()} MMK</span>
+              </div>
+            )}
+
             {/* Total */}
             <div className="mt-5 rounded-2xl bg-gray-950 p-5 text-white">
               <div className="flex items-center justify-between">
@@ -574,7 +584,7 @@ export default function CheckoutPage() {
                 </span>
 
                 <span className="text-xl font-bold">
-                  {totalPrice.toLocaleString()}
+                  {payableTotal.toLocaleString()}
                 </span>
               </div>
 

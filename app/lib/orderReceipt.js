@@ -28,6 +28,7 @@ export function renderOrderReceipt({ orders, logo, backUrl }) {
   const orderNumber = first.orderId || first._id;
   const placedAt = receiptPlacedAt(first.createdAt);
   const total = receiptTotal(orders);
+  const discount = orders.reduce((sum, order) => sum + (Number(order.welcomeDiscount) || 0), 0);
   const shops = orders.map((order) => `
     <section class="shop">
       <h2>${escapeHtml(order.shopName || "Shop")}</h2>
@@ -82,6 +83,7 @@ li span:last-child,.payment dd{text-align:right}
   </div>
   ${shops}
   <dl class="payment">
+    ${discount > 0 ? `<div><dt>Welcome discount</dt><dd>−${receiptMoney(discount)}</dd></div>` : ""}
     <div class="total"><dt>Total paid</dt><dd>${receiptMoney(total)}</dd></div>
     <div><dt>Payment method</dt><dd>${escapeHtml(receiptPaymentName(first.paymentProvider))}</dd></div>
   </dl>

@@ -1,11 +1,16 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
 
 export default function LoginPage() {
+  return <Suspense fallback={null}><LoginForm /></Suspense>;
+}
+
+function LoginForm() {
+  const verified = useSearchParams().get("emailVerified") === "1";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -60,6 +65,8 @@ export default function LoginPage() {
             <h2 className="text-xl md:text-2xl font-bold text-center mb-8 text-gray-800 font-['Raleway']">
               Welcome to Manaw Mart
             </h2>
+
+            {verified && <p role="status" className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm font-semibold text-emerald-900">Email verified. You can now sign in.</p>}
 
             {error && (
               <p className="bg-red-100 text-red-700 p-2 mb-4 rounded text-sm text-center">
