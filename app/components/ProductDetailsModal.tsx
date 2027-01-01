@@ -80,6 +80,7 @@ export default function ProductDetailsModal({
     addToCart({
       _id: product._id,
       name: product.name,
+      description,
       price: basePrice,
       basePrice,
       image: product.image || null,

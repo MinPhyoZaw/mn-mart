@@ -7,6 +7,7 @@ import { getProductPrice } from "../lib/pricing";
 type WholesaleTier = { minQty: number; price: number };
 
 type ProductForCart = {
+  description?: string;
   _id: string;
   name: string;
   price: number;
@@ -45,6 +46,7 @@ export default function AddToCartButton({ product }: Props) {
     addToCart({
       _id: product._id,
       name: product.name,
+      description: product.description,
       price: basePrice,
       basePrice,
       image: product.image || null,

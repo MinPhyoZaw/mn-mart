@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { LoaderCircle } from "lucide-react";
+import { LoaderCircle, Ticket } from "lucide-react";
 import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
 
@@ -53,18 +53,22 @@ export default function WelcomeCodeField() {
   }
 
   return (
-    <form onSubmit={apply} className="space-y-2 rounded-xl border border-emerald-100 bg-white p-3">
-      <label htmlFor="welcome-code" className="text-sm font-semibold text-gray-900">Apply redeem code</label>
+    <form onSubmit={apply} className="space-y-2">
+      <label htmlFor="welcome-code" className="flex items-center gap-2 text-base font-bold text-[#181816]"><Ticket size={19} aria-hidden="true" /> Redeem / Promo Code</label>
       <div className="flex items-center gap-2">
-        <input id="welcome-code" value={code} disabled={busy} maxLength={32} autoComplete="off" onChange={(event) => {
+        <div className="relative min-w-0 flex-1">
+          <Ticket size={17} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+          <input id="welcome-code" placeholder="Enter redeem code" value={code} disabled={busy} maxLength={32} autoComplete="off" onChange={(event) => {
           setCode(event.target.value);
           setWelcomeOffer(null);
           setStatus("");
           setNeedsVerification(false);
-        }} className="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm uppercase" />
+        }} className="h-11 w-full rounded-xl border border-[#d9d6cc] bg-white pl-9 pr-3 text-sm uppercase placeholder:normal-case" />
+        </div>
         {busy && <LoaderCircle className="size-4 shrink-0 text-emerald-800 motion-safe:animate-spin" aria-label="Checking code" role="status" />}
-        <button disabled={busy || !code.trim()} className="rounded-lg bg-emerald-800 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Apply</button>
+        <button disabled={busy || !code.trim()} className="min-h-11 rounded-xl border border-[#af7d21] bg-[#fbf7ea] px-4 text-sm font-bold text-[#80570f] hover:bg-amber-100 disabled:opacity-60">Apply</button>
       </div>
+      <p className="text-sm text-[#625e53]">Have a voucher, gift card, or promo code?</p>
       <p role="status" className={welcomeOffer ? "text-sm font-semibold text-emerald-800" : "text-sm text-amber-900"}>
         {welcomeOffer ? "You got 2,000 MMK off your first purchase!" : status}
       </p>
