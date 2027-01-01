@@ -24,6 +24,7 @@ function normalizeCartItem(item, requestedQuantity = item?.quantity) {
     vendorId: String(item.vendorId),
     vendorName: item.vendorName || "Unknown Vendor",
     name: item.name || "Unnamed Item",
+    description: typeof item.description === "string" ? item.description : "",
     basePrice,
     price: getWholesalePrice({ basePrice, wholesaleTiers }, quantity),
     wholesaleTiers,
@@ -164,6 +165,10 @@ export function CartProvider({ children }) {
     addToCart,
     incrementItem,
     decrementItem,
+    removeItem: (itemId, shopId) => {
+      setCartItems((items) => items.filter((item) => item._id !== itemId || item.shopId !== shopId));
+      setWelcomeSelection(null);
+    },
     clearCart: () => { setCartItems([]); setWelcomeSelection(null); },
     totalItems,
     totalPrice,
