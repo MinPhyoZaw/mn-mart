@@ -4,6 +4,11 @@ import mongoose from "mongoose";
 const userSchema = new mongoose.Schema({
   name: { type: String, required: true },
   email: { type: String, unique: true },
+  emailVerifiedAt: { type: Date, default: null },
+  emailVerificationHash: { type: String, select: false, index: { sparse: true } },
+  emailVerificationAddress: { type: String, select: false },
+  emailVerificationExpires: { type: Date, select: false },
+  emailVerificationSentAt: { type: Date, select: false },
   phone: String,
   password: String,
   profileImage: { type: String, default: "" },

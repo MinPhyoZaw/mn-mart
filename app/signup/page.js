@@ -53,16 +53,18 @@ function SignupForm() {
     const data = await res.json();
 
     if (!res.ok) {
-      throw new Error(data.error || "Signup failed");
+      throw new Error(data.message || "Signup failed");
     }
 
     setSuccess(
-      "Signup successfully! Redirecting to login page..."
+      data.verificationEmailSent
+        ? "Account created. Check your inbox for the verification link."
+        : "Account created. Sign in to request a verification email from My Account."
     );
 
     setTimeout(() => {
       router.push("/login");
-    }, 1400);
+    }, 3000);
   } catch (err) {
     setError(err?.message || "An error occurred");
   } finally {
