@@ -36,6 +36,7 @@ function normalizeCartItem(item, requestedQuantity = item?.quantity) {
 export function CartProvider({ children }) {
   const { user, loading: authLoading } = useAuth();
   const [cartItems, setCartItems] = useState([]);
+  const [welcomeSelection, setWelcomeSelection] = useState(null);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [storageKey, setStorageKey] = useState("");
@@ -150,13 +151,20 @@ export function CartProvider({ children }) {
     [cartItems]
   );
 
+  const cartSignature = JSON.stringify(cartItems.map(({ _id, quantity, price }) => [String(_id), quantity, price]));
+  const accountId = String(user?._id ?? user?.id ?? "");
+  const welcomeOffer = accountId && welcomeSelection?.accountId === accountId &&
+    welcomeSelection.cartSignature === cartSignature ? welcomeSelection.offer : null;
+
   const value = {
+    welcomeOffer,
+    setWelcomeOffer: (offer) => setWelcomeSelection(offer ? { offer, accountId, cartSignature } : null),
     cartItems,
     isCartOpen,
     addToCart,
     incrementItem,
     decrementItem,
-    clearCart: () => setCartItems([]),
+    clearCart: () => { setCartItems([]); setWelcomeSelection(null); },
     totalItems,
     totalPrice,
     openCart: () => setIsCartOpen(true),

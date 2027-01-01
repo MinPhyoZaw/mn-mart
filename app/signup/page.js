@@ -1,7 +1,8 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import styles from "./styles.module.css";
 import Image from "next/image";
 import { Eye, EyeOff } from "lucide-react";
@@ -10,7 +11,7 @@ function SignupForm() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [phone, setPhone] = useState("");
+  const phone = "";
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -18,7 +19,6 @@ function SignupForm() {
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const router = useRouter();
   const searchParams = useSearchParams();
 
   const isVendorSignup = searchParams.get("vendor") === "true";
@@ -58,19 +58,27 @@ function SignupForm() {
 
     setSuccess(
       data.verificationEmailSent
-        ? "Account created. Check your inbox for the verification link."
+        ? "Open the Manaw Mart email and tap Verify email. If you don’t see it, check your spam folder."
         : "Account created. Sign in to request a verification email from My Account."
     );
 
-    setTimeout(() => {
-      router.push("/login");
-    }, 3000);
+
   } catch (err) {
     setError(err?.message || "An error occurred");
   } finally {
     setLoading(false);
   }
 }
+
+  if (success) {
+    return (
+      <section className="mx-auto my-12 max-w-md space-y-4 rounded-2xl bg-black p-6 text-white shadow-xl" role="status">
+        <h1 className="text-2xl font-bold">{success.startsWith("Open the Manaw Mart email") ? "Check your email inbox" : "Account created"}</h1>
+        <p>{success}</p>
+        <Link href="/login" className="inline-flex rounded-lg bg-white px-4 py-2 font-semibold text-black">Go to sign in</Link>
+      </section>
+    );
+  }
 
   return (
     <div className={styles.container}>
@@ -183,24 +191,6 @@ function SignupForm() {
                 {error}
               </div>
             )}
-
-            <div className={styles.feedbackWrap}>
-              {success && (
-                <div
-                  className={styles.successCard}
-                  role="status"
-                  aria-live="polite"
-                >
-                  <div className={styles.successIcon}>
-                    ✓
-                  </div>
-
-                  <div className={styles.successText}>
-                    {success}
-                  </div>
-                </div>
-              )}
-            </div>
 
             <div
               className={styles.muted}

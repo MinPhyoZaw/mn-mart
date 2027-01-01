@@ -29,7 +29,7 @@ export async function GET(req, { params }) {
     const key = anchor.customerId && checkoutKey(anchor);
     const filter = key ? checkoutOrderFilter(anchor, key) : { ...scope, _id: anchor._id };
     const candidates = await Order.find(filter)
-      .select("orderId shopId serviceType orderStatus paymentStatus paymentProvider receiptImage items totalAmount createdAt idempotencyKey")
+      .select("orderId shopId serviceType orderStatus paymentStatus paymentProvider receiptImage items totalAmount welcomeDiscount createdAt idempotencyKey")
       .sort({ createdAt: 1, _id: 1 })
       .lean();
     const orders = key ? candidates.filter((order) => checkoutKey(order) === key) : candidates;

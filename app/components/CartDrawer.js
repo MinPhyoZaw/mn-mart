@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
+import WelcomeCodeField from "./WelcomeCodeField";
 import { Minus, Plus, X } from "lucide-react";
 import { useCart } from "../context/CartContext";
 
@@ -14,6 +15,7 @@ export default function CartDrawer() {
     incrementItem,
     decrementItem,
     totalPrice,
+    welcomeOffer,
   } = useCart();
 
   return (
@@ -80,14 +82,16 @@ export default function CartDrawer() {
                     </div>
                   </div>
                 ))}
+                <WelcomeCodeField />
               </div>
             )}
           </div>
 
           <div className="p-6 border-t bg-white">
+            {welcomeOffer && <p className="mb-2 text-sm font-semibold text-emerald-800">Welcome discount −{welcomeOffer.discount.toLocaleString()} MMK</p>}
             <div className="flex items-center justify-between mb-3">
               <span className="text-sm text-gray-600">Total</span>
-              <span className="text-lg font-semibold">{totalPrice.toLocaleString()} MMK</span>
+              <span className="text-lg font-semibold">{(welcomeOffer?.total ?? totalPrice).toLocaleString()} MMK</span>
             </div>
 
             <Link

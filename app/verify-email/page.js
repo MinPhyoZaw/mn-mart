@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 import { useAuth } from "../context/AuthContext";
 
@@ -11,6 +12,7 @@ function subscribeToHash(callback) {
 
 export default function VerifyEmailPage() {
   const { user, refresh } = useAuth();
+  const router = useRouter();
   const token = useSyncExternalStore(subscribeToHash, () => window.location.hash.slice(1), () => "");
 
   const [status, setStatus] = useState("");
@@ -33,12 +35,23 @@ export default function VerifyEmailPage() {
         setVerified(true);
         window.history.replaceState(null, "", window.location.pathname);
         void refresh();
+        router.replace("/login?emailVerified=1");
       }
     } catch {
       setStatus("Unable to verify your email right now. Please try again.");
     } finally {
       setBusy(false);
     }
+  }
+
+  if (verified) {
+    return (
+      <section className="mx-auto my-10 max-w-md space-y-4 rounded-2xl border border-emerald-100 bg-white p-6 shadow-sm">
+        <h1 className="text-2xl font-bold text-emerald-950">Email verified</h1>
+        <p>Your email is verified. Sign in to continue to Manaw Mart.</p>
+        <Link href="/login?emailVerified=1" className="inline-flex rounded-lg bg-emerald-800 px-4 py-2 font-bold text-white">Go to sign in</Link>
+      </section>
+    );
   }
 
   return (

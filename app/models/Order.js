@@ -195,6 +195,8 @@ const orderSchema = new mongoose.Schema(
       required: true,
     },
 
+    welcomeDiscount: Number,
+
     commissionRate: {
       type: Number,
       required: true,
