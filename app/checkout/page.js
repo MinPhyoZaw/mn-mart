@@ -11,33 +11,12 @@ import { WARDS } from "../lib/wards";
 import { Truck } from "lucide-react";
 import DeliveryLocationPicker from "../components/DeliveryLocationPicker";
 
-const FREE_DELIVERY_THRESHOLD = 30_000;
-const FREE_DELIVERY_START = Date.parse("2026-12-31T00:00:00+06:30");
-const FREE_DELIVERY_END = Date.parse("2027-01-02T00:00:00+06:30");
-
 export default function CheckoutPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const { cartItems, totalPrice, clearCart, welcomeOffer } = useCart();
 
   const payableTotal = welcomeOffer?.total ?? totalPrice;
-
-  const [freeDeliveryActive, setFreeDeliveryActive] = useState(false);
-  const qualifiesForFreeDelivery = freeDeliveryActive && totalPrice > FREE_DELIVERY_THRESHOLD;
-
-  useEffect(() => {
-    let timer;
-    function updatePromotion() {
-      const now = Date.now();
-      setFreeDeliveryActive(now >= FREE_DELIVERY_START && now < FREE_DELIVERY_END);
-      if (now >= FREE_DELIVERY_END) return;
-
-      const nextBoundary = now < FREE_DELIVERY_START ? FREE_DELIVERY_START : FREE_DELIVERY_END;
-      timer = window.setTimeout(updatePromotion, Math.min(nextBoundary - now, 2_147_483_647));
-    }
-    timer = window.setTimeout(updatePromotion, 0);
-    return () => window.clearTimeout(timer);
-  }, []);
 
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -556,18 +535,6 @@ export default function CheckoutPage() {
                 </div>
               ))}
             </div>
-
-            {qualifiesForFreeDelivery && (
-              <div className="mt-5 flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-950">
-                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-800">
-                  <Truck size={18} aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="font-bold">Delivery Free</p>
-                  <p lang="my" className="text-sm leading-6 text-emerald-900">ပို့ဆောင်ခ အခမဲ့</p>
-                </div>
-              </div>
-            )}
 
             {welcomeOffer && (
               <div className="mt-5 flex justify-between gap-3 rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-900">
