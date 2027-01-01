@@ -8,7 +8,8 @@ import { signToken } from "../../../lib/jwt";
 export async function POST(req) {
   try {
     await connectDB();
-    const { email, password } = await req.json();
+    const { email: rawEmail, password } = await req.json();
+    const email = typeof rawEmail === "string" ? rawEmail.trim() : "";
 
     if (!email || !password)
       return NextResponse.json(
@@ -16,7 +17,8 @@ export async function POST(req) {
         { status: 400 }
       );
 
-    const user = await User.findOne({ email });
+    const normalizedEmail = email.toLowerCase();
+    const user = (await User.findOne({ email })) ?? (normalizedEmail !== email ? await User.findOne({ email: normalizedEmail }) : null);
     if (!user)
       return NextResponse.json(
         { success: false, message: "User not found" },
@@ -37,7 +39,7 @@ export async function POST(req) {
     const response = NextResponse.json({
       success: true,
       message: "Logged in",
-      user: { id: user._id, name: user.name, email: user.email, role: user.role },
+      user: { id: user._id, name: user.name, email: user.email, role: user.role, emailVerifiedAt: user.emailVerifiedAt, emailVerificationRequired: user.emailVerificationRequired },
     });
 
     response.cookies.set({

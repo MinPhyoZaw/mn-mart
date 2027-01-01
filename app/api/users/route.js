@@ -243,6 +243,7 @@ export async function POST(req) {
           hashed,
         role:
           safeRole,
+        emailVerificationRequired: true,
       });
 
     const userObj =

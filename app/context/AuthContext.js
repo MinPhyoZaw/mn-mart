@@ -114,7 +114,9 @@ function isSameUser(previousUser, nextUser) {
     previousId === nextId &&
     previousUser?.role === nextUser?.role &&
     previousUser?.name === nextUser?.name &&
-    previousUser?.email === nextUser?.email
+    previousUser?.email === nextUser?.email &&
+    previousUser?.emailVerifiedAt === nextUser?.emailVerifiedAt &&
+    previousUser?.emailVerificationRequired === nextUser?.emailVerificationRequired
   );
 }
 
