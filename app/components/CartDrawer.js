@@ -12,7 +12,7 @@ const money = (amount) => `${Number(amount).toLocaleString("en-US")} MMK`;
 export default function CartDrawer() {
   const {
     cartItems, isCartOpen, closeCart, incrementItem, decrementItem,
-    removeItem, clearCart, totalPrice, welcomeOffer,
+    removeItem, totalPrice, welcomeOffer,
   } = useCart();
   const itemCount = cartItems.reduce((count, item) => count + item.quantity, 0);
   const total = welcomeOffer?.total ?? totalPrice;
@@ -29,20 +29,13 @@ export default function CartDrawer() {
           className="fixed inset-y-0 right-0 z-[60] flex h-dvh w-full flex-col border-l border-[#e4e1d8] bg-[#f8f6ef] text-[#181816] shadow-2xl sm:max-w-[540px]"
         >
           <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[#e4e1d8] bg-white px-5 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-7">
-            <h2 className="flex items-center gap-2 text-xl font-bold tracking-tight">
-              Your Cart
-              <span className="rounded-full bg-[#eeece6] px-2.5 py-0.5 text-sm font-medium text-[#5e5b52]">({itemCount})</span>
-            </h2>
-            <div className="flex items-center gap-1 sm:gap-3">
-              {cartItems.length > 0 && (
-                <button type="button" onClick={clearCart} className="inline-flex min-h-11 items-center gap-1.5 px-1.5 text-sm text-[#625e53] hover:text-red-700">
-                  <Trash2 size={17} aria-hidden="true" /> Clear All
-                </button>
-              )}
-              <button type="button" onClick={closeCart} aria-label="Close cart" className="grid size-11 place-items-center rounded-full text-[#56534d] hover:bg-stone-100">
-                <X size={22} />
-              </button>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <Image src="/images/logo.jpg" alt="" width={36} height={36} className="size-9 shrink-0 rounded-md object-cover" />
+              <span className="truncate text-xl font-bold tracking-tight text-[#145d3f]">Manaw Mart</span>
             </div>
+            <button type="button" onClick={closeCart} aria-label="Close cart" className="grid size-11 shrink-0 place-items-center rounded-full text-[#56534d] hover:bg-stone-100">
+              <X size={22} />
+            </button>
           </header>
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:px-5">
